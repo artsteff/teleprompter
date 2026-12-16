@@ -68,16 +68,8 @@ button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
 Пустая строка - новый абзац.
 Цифры подсвечиваются автоматически."></textarea>
   <div id="meta"></div>
-  <div class="row">
-    <label>Скорость <input id="wpm" type="range" min="60" max="240" step="5"><span class="val" id="wpmVal"></span> сл/мин</label>
-    <label>Шрифт <input id="size" type="range" min="24" max="90" step="2"><span class="val" id="sizeVal"></span></label>
-  </div>
-  <div class="row">
-    <label>Линия чтения <input id="guidePos" type="range" min="10" max="60" step="1"><span class="val" id="guideVal"></span>%</label>
-    <label><input id="mirror" type="checkbox"> Зеркало</label>
-  </div>
   <button id="start" class="primary">Старт</button>
-  <div class="hint">Во время записи: тап по тексту - пауза/продолжить, свайп на паузе - перемотка, кнопки −/+ меняют скорость. Скрипт хранится только на этом устройстве.</div>
+  <div class="hint">Во время записи: тап по тексту - пауза/продолжить, свайп на паузе - перемотка, кнопки −/+ меняют скорость (запоминается). Скрипт хранится только на этом устройстве.</div>
 </div>
 
 <div id="stage">
@@ -101,18 +93,13 @@ const st=Object.assign({text:'',wpm:140,size:44,guide:30,mirror:false},JSON.pars
 const save=()=>localStorage.setItem(LS,JSON.stringify(st));
 
 // editor bindings
-$('text').value=st.text;$('wpm').value=st.wpm;$('size').value=st.size;$('guidePos').value=st.guide;$('mirror').checked=st.mirror;
+$('text').value=st.text;st.size=44;st.guide=30;st.mirror=false;
 function words(t){return (t.replace(/\[pause\]|^#.*$/gim,'').match(/\S+/g)||[]).length}
 function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function syncEditor(){
-  $('wpmVal').textContent=st.wpm;$('sizeVal').textContent=st.size;$('guideVal').textContent=st.guide;
   const w=words(st.text);$('meta').textContent=w?`${w} слов · ≈ ${fmt(w/st.wpm*60)} при ${st.wpm} сл/мин`:'';
 }
 $('text').addEventListener('input',e=>{st.text=e.target.value;save();syncEditor()});
-$('wpm').addEventListener('input',e=>{st.wpm=+e.target.value;save();syncEditor()});
-$('size').addEventListener('input',e=>{st.size=+e.target.value;save();syncEditor()});
-$('guidePos').addEventListener('input',e=>{st.guide=+e.target.value;save();syncEditor()});
-$('mirror').addEventListener('change',e=>{st.mirror=e.target.checked;save()});
 syncEditor();
 
 // render script
@@ -179,7 +166,7 @@ $('start').onclick=async()=>{
   requestAnimationFrame(()=>{layout();y=0;elapsed=0;apply();$('wpmShow').textContent=st.wpm+' сл/м';$('clock').textContent='0:00 / '+fmt(totalWords/st.wpm*60);countdown()});
 };
 function countdown(){
-  const el=$('count');el.style.display='flex';let n=3;
+  const el=$('count');el.style.display='flex';let n=5;
   const step=()=>{
     if(n===0){el.textContent='';el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>{el.style.display='none';play()},350);return}
     el.textContent=n;el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');
