@@ -190,7 +190,7 @@ $('start').onclick=async()=>{
   requestAnimationFrame(()=>{layout();y=0;elapsed=0;apply();$('wpmShow').textContent=st.wpm+' сл/м';$('clock').textContent='0:00 / '+fmt(totalWords/st.wpm*60);countdown()});
 };
 function countdown(){
-  const el=$('count');el.style.display='flex';let n=5;
+  const el=$('count');el.style.display='flex';let n=10;
   const step=()=>{
     if(n===0){el.textContent='';el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>{el.style.display='none';play()},350);return}
     el.textContent=n;el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');
