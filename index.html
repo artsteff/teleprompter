@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#000000">
+<title>Prompter</title>
+<style>
+:root{--bg:#000;--fg:#f4f1ea;--dim:#6f6a60;--acc:#ffd84a;--line:#2a2a2a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif}
+body{overscroll-behavior:none}
+button{font:inherit;color:inherit;background:#1a1a1a;border:1px solid var(--line);border-radius:12px;padding:12px 16px;cursor:pointer}
+button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
+
+/* editor */
+#editor{display:flex;flex-direction:column;height:100%;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 12px)}
+#editor h1{font-size:20px;margin:0 0 10px;font-weight:600;letter-spacing:-.01em}
+#text{flex:1;width:100%;background:#0d0d0d;color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:12px;font:16px/1.45 -apple-system,system-ui,sans-serif;resize:none}
+.row{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.row label{font-size:14px;color:var(--dim);display:flex;align-items:center;gap:8px}
+.row input[type=range]{width:120px;accent-color:var(--acc)}
+.val{color:var(--fg);min-width:34px;display:inline-block}
+#meta{font-size:13px;color:var(--dim);margin-top:8px}
+#start{width:100%;margin-top:12px;padding:18px;font-size:20px}
+.hint{font-size:12px;color:var(--dim);margin-top:8px;line-height:1.4}
+
+/* prompter */
+#stage{position:fixed;inset:0;display:none;overflow:hidden;background:var(--bg)}
+#scroller{position:absolute;left:0;right:0;top:0;will-change:transform;padding:0 6vw}
+#stage.mirror #scroller{transform-origin:center}
+#content{font-weight:500;line-height:1.35;letter-spacing:-.005em}
+#content p{margin:0 0 .7em}
+#content h2{font-size:.6em;color:var(--dim);text-transform:uppercase;letter-spacing:.12em;margin:1.2em 0 .5em;font-weight:600}
+#content .n{color:var(--acc);font-weight:800}
+#content b{font-weight:800}
+#content .pause{display:block;color:var(--dim);font-size:.5em;letter-spacing:.2em;text-align:center;margin:.4em 0 1em}
+.spacer{height:100vh}
+#guide{position:absolute;left:0;right:0;height:0;border-top:2px solid rgba(255,216,74,.35);pointer-events:none}
+#guide::before{content:"";position:absolute;left:0;top:-10px;border-left:12px solid var(--acc);border-top:9px solid transparent;border-bottom:9px solid transparent}
+#fadeTop{position:absolute;left:0;right:0;top:0;pointer-events:none;background:linear-gradient(#000 0%,rgba(0,0,0,.75) 60%,rgba(0,0,0,0))}
+#hud{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:8px;align-items:center;justify-content:space-between;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.9) 40%);transition:opacity .3s}
+#hud.hide{opacity:0;pointer-events:none}
+#hud .grp{display:flex;gap:8px;align-items:center}
+#hud button{padding:10px 14px;min-width:46px}
+#clock{font-variant-numeric:tabular-nums;color:var(--dim);font-size:15px}
+#wpmShow{font-variant-numeric:tabular-nums;font-size:14px;color:var(--dim);min-width:58px;text-align:center}
+#prog{position:absolute;left:0;top:0;height:3px;background:var(--acc);width:0}
+
+/* countdown */
+#count{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-size:42vmin;font-weight:800;color:var(--fg);background:#000;z-index:5}
+#count.flash{animation:fl .5s ease-out}
+@keyframes fl{0%{background:#fff;color:#000}100%{background:#000;color:var(--fg)}}
+#pausedTag{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:12px;font-size:13px;letter-spacing:.15em;color:var(--acc);display:none}
+</style>
+</head>
+<body>
+
+<div id="editor">
+  <h1>Prompter</h1>
+  <textarea id="text" placeholder="Вставь сюда скрипт или ключевые слова.
+
+# Заголовок секции - тусклой плашкой
+**жирное** - выделение
+[pause] - пауза-разделитель
+Пустая строка - новый абзац.
+Цифры подсвечиваются автоматически."></textarea>
+  <div id="meta"></div>
+  <div class="row">
+    <label>Скорость <input id="wpm" type="range" min="60" max="240" step="5"><span class="val" id="wpmVal"></span> сл/мин</label>
+    <label>Шрифт <input id="size" type="range" min="24" max="90" step="2"><span class="val" id="sizeVal"></span></label>
+  </div>
+  <div class="row">
+    <label>Линия чтения <input id="guidePos" type="range" min="10" max="60" step="1"><span class="val" id="guideVal"></span>%</label>
+    <label><input id="mirror" type="checkbox"> Зеркало</label>
+  </div>
+  <button id="start" class="primary">Старт</button>
+  <div class="hint">Во время записи: тап по тексту - пауза/продолжить, свайп на паузе - перемотка, кнопки −/+ меняют скорость. Скрипт хранится только на этом устройстве.</div>
+</div>
+
+<div id="stage">
+  <div id="prog"></div>
+  <div id="scroller"><div class="spacer" id="topSpace"></div><div id="content"></div><div class="spacer"></div></div>
+  <div id="fadeTop"></div>
+  <div id="guide"></div>
+  <div id="pausedTag">ПАУЗА</div>
+  <div id="hud">
+    <div class="grp"><button id="exit">✕</button><span id="clock">0:00</span></div>
+    <div class="grp"><button id="back">⟲ 5с</button><button id="slower">−</button><span id="wpmShow"></span><button id="faster">+</button></div>
+  </div>
+</div>
+
+<div id="count"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const LS='prompter.v1';
+const st=Object.assign({text:'',wpm:140,size:44,guide:30,mirror:false},JSON.parse(localStorage.getItem(LS)||'{}'));
+const save=()=>localStorage.setItem(LS,JSON.stringify(st));
+
+// editor bindings
+$('text').value=st.text;$('wpm').value=st.wpm;$('size').value=st.size;$('guidePos').value=st.guide;$('mirror').checked=st.mirror;
+function words(t){return (t.replace(/\[pause\]|^#.*$/gim,'').match(/\S+/g)||[]).length}
+function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function syncEditor(){
+  $('wpmVal').textContent=st.wpm;$('sizeVal').textContent=st.size;$('guideVal').textContent=st.guide;
+  const w=words(st.text);$('meta').textContent=w?`${w} слов · ≈ ${fmt(w/st.wpm*60)} при ${st.wpm} сл/мин`:'';
+}
+$('text').addEventListener('input',e=>{st.text=e.target.value;save();syncEditor()});
+$('wpm').addEventListener('input',e=>{st.wpm=+e.target.value;save();syncEditor()});
+$('size').addEventListener('input',e=>{st.size=+e.target.value;save();syncEditor()});
+$('guidePos').addEventListener('input',e=>{st.guide=+e.target.value;save();syncEditor()});
+$('mirror').addEventListener('change',e=>{st.mirror=e.target.checked;save()});
+syncEditor();
+
+// render script
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function inline(s){
+  s=esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+  // highlight numbers: 1,234 / 12.5 / 40% / €10k / $3M / 2026
+  return s.replace(/[€$£]?\d+(?:[.,\s]\d{3})*(?:[.,]\d+)?(?:\s?(?:%|k|K|M|млн|тыс|млрд|bn)|%|x|х)?/g,m=>`<span class="n">${m}</span>`);
+}
+function render(t){
+  const blocks=t.replace(/\r/g,'').split(/\n\s*\n/);
+  return blocks.map(b=>{
+    b=b.trim();if(!b)return'';
+    return b.split('\n').map(line=>{
+      line=line.trim();
+      if(/^\[pause\]$/i.test(line))return'<span class="pause">• • •</span>';
+      if(/^#+\s/.test(line))return`<h2>${esc(line.replace(/^#+\s/,''))}</h2>`;
+      return`<p>${inline(line.replace(/^[-*]\s+/,''))}</p>`;
+    }).join('');
+  }).join('');
+}
+
+// prompter engine
+let y=0,playing=false,last=0,elapsed=0,pxPerWord=0,contentH=0,totalWords=1,raf=0,hudTimer=0,wakeLock=null;
+const sc=$('scroller');
+function layout(){
+  const c=$('content');c.style.fontSize=st.size+'px';
+  const g=innerHeight*st.guide/100;
+  $('topSpace').style.height=g+'px';
+  $('guide').style.top=g+'px';
+  $('fadeTop').style.height=Math.max(0,g-st.size*0.4)+'px';
+  contentH=c.offsetHeight;totalWords=Math.max(1,words(st.text));
+  pxPerWord=contentH/totalWords;
+}
+function apply(){
+  y=Math.max(0,Math.min(y,contentH));
+  sc.style.transform=`translateY(${-y}px)`+(st.mirror?' scaleX(-1)':'');
+  $('prog').style.width=(y/contentH*100)+'%';
+}
+function tick(t){
+  if(!playing)return;
+  const dt=Math.min(.1,(t-last)/1000);last=t;
+  y+=pxPerWord*st.wpm/60*dt;elapsed+=dt;
+  $('clock').textContent=fmt(elapsed)+' / '+fmt(totalWords/st.wpm*60);
+  apply();
+  if(y>=contentH){playing=false;showHud(true);return}
+  raf=requestAnimationFrame(tick);
+}
+function play(){if(playing)return;playing=true;$('pausedTag').style.display='none';last=performance.now();raf=requestAnimationFrame(tick);showHud(false)}
+function pause(){playing=false;cancelAnimationFrame(raf);$('pausedTag').style.display='block';showHud(true)}
+function showHud(keep){$('hud').classList.remove('hide');clearTimeout(hudTimer);if(!keep)hudTimer=setTimeout(()=>playing&&$('hud').classList.add('hide'),2500)}
+function setWpm(d){st.wpm=Math.max(60,Math.min(260,st.wpm+d));save();$('wpmShow').textContent=st.wpm+' сл/м';showHud(!playing)}
+
+async function lock(){try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('stage').style.display==='block')lock()});
+
+$('start').onclick=async()=>{
+  if(!st.text.trim()){$('text').focus();return}
+  $('content').innerHTML=render(st.text);
+  $('editor').style.display='none';$('stage').style.display='block';
+  $('stage').classList.toggle('mirror',st.mirror);
+  try{await document.documentElement.requestFullscreen?.()}catch(e){}
+  lock();
+  requestAnimationFrame(()=>{layout();y=0;elapsed=0;apply();$('wpmShow').textContent=st.wpm+' сл/м';$('clock').textContent='0:00 / '+fmt(totalWords/st.wpm*60);countdown()});
+};
+function countdown(){
+  const el=$('count');el.style.display='flex';let n=3;
+  const step=()=>{
+    if(n===0){el.textContent='';el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>{el.style.display='none';play()},350);return}
+    el.textContent=n;el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');
+    navigator.vibrate?.(40);n--;setTimeout(step,1000);
+  };step();
+}
+$('exit').onclick=e=>{e.stopPropagation();pause();$('stage').style.display='none';$('editor').style.display='flex';document.fullscreenElement&&document.exitFullscreen();wakeLock?.release?.();wakeLock=null;syncEditor()};
+$('slower').onclick=e=>{e.stopPropagation();setWpm(-10)};
+$('faster').onclick=e=>{e.stopPropagation();setWpm(10)};
+$('back').onclick=e=>{e.stopPropagation();y-=pxPerWord*st.wpm/60*5;elapsed=Math.max(0,elapsed-5);apply()};
+$('hud').addEventListener('pointerdown',e=>e.stopPropagation());
+
+// tap = toggle, drag while paused = scrub
+let sy=null,sy0=0,moved=false;
+$('stage').addEventListener('touchstart',e=>{if(e.target.closest('#hud'))return;sy=e.touches[0].clientY;sy0=y;moved=false},{passive:true});
+$('stage').addEventListener('touchmove',e=>{if(sy===null)return;const d=sy-e.touches[0].clientY;if(Math.abs(d)>8)moved=true;if(moved){if(playing)pause();y=sy0+d;apply()}},{passive:true});
+$('stage').addEventListener('touchend',e=>{if(sy===null)return;if(!moved)(playing?pause:play)();else showHud(true);sy=null});
+$('stage').addEventListener('click',e=>{if(e.target.closest('#hud')||'ontouchstart' in window)return;(playing?pause:play)()});
+document.addEventListener('keydown',e=>{
+  if($('stage').style.display!=='block')return;
+  if(e.code==='Space'){e.preventDefault();(playing?pause:play)()}
+  if(e.key==='ArrowUp'){y-=60;apply()}if(e.key==='ArrowDown'){y+=60;apply()}
+  if(e.key==='+'||e.key==='=')setWpm(10);if(e.key==='-')setWpm(-10);
+  if(e.key==='Escape')$('exit').click();
+});
+addEventListener('resize',()=>{if($('stage').style.display==='block'){const r=y/(contentH||1);layout();y=r*contentH;apply()}});
+</script>
+</body>
+</html>
