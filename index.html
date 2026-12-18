@@ -19,7 +19,12 @@ button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
 #editor{display:flex;flex-direction:column;height:100%;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 12px)}
 #editor h1{font-size:20px;margin:0;font-weight:600;letter-spacing:-.01em}
 .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-#clear{padding:8px 14px;font-size:15px}
+#clear,#remoteBtn{padding:8px 14px;font-size:15px}
+.hb{display:flex;gap:8px}
+#remoteBtn.on{background:#1f3a24;border-color:#2e7d4f}
+#remoteInfo{display:none;font-size:14px;color:var(--dim);margin:-2px 0 10px;line-height:1.4}
+#remoteInfo b{color:var(--acc);font-size:18px;letter-spacing:.12em}
+#remoteInfo code{color:var(--fg)}
 #text{flex:1;width:100%;background:#0d0d0d;color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:12px;font:16px/1.45 -apple-system,system-ui,sans-serif;resize:none}
 #set{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px;margin-top:10px}
 .st{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0d0d0d;border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 14px}
@@ -67,7 +72,8 @@ button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
 <body>
 
 <div id="editor">
-  <div class="head"><h1>Prompter</h1><button id="clear">Очистить</button></div>
+  <div class="head"><h1>Prompter</h1><div class="hb"><button id="remoteBtn">Пульт</button><button id="clear">Очистить</button></div></div>
+  <div id="remoteInfo"></div>
   <textarea id="text" placeholder="Вставь сюда скрипт или ключевые слова.
 
 # Заголовок секции - тусклой плашкой
@@ -95,6 +101,7 @@ button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
 
 <div id="count"></div>
 
+<script src="peerjs.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const LS='prompter.v1';
@@ -190,13 +197,13 @@ function tick(t){
   y+=pxPerWord*st.wpm/60*dt;elapsed+=dt;
   $('clock').textContent=fmt(elapsed)+' / '+fmt(totalWords/st.wpm*60);
   apply();
-  if(y>=contentH){playing=false;showHud(true);return}
+  if(y>=contentH){playing=false;showHud(true);status();return}
   raf=requestAnimationFrame(tick);
 }
-function play(){if(playing)return;playing=true;$('pausedTag').style.display='none';last=performance.now();raf=requestAnimationFrame(tick);showHud(false)}
-function pause(){playing=false;cancelAnimationFrame(raf);$('pausedTag').style.display='block';showHud(true)}
+function play(){if(playing)return;playing=true;$('pausedTag').style.display='none';last=performance.now();raf=requestAnimationFrame(tick);showHud(false);status()}
+function pause(){playing=false;cancelAnimationFrame(raf);$('pausedTag').style.display='block';showHud(true);status()}
 function showHud(keep){$('hud').classList.remove('hide');clearTimeout(hudTimer);if(!keep)hudTimer=setTimeout(()=>playing&&$('hud').classList.add('hide'),2500)}
-function setWpm(d){st.wpm=Math.max(60,Math.min(260,st.wpm+d));save();$('wpmShow').textContent=st.wpm+' сл/м';showHud(!playing)}
+function setWpm(d){st.wpm=Math.max(60,Math.min(260,st.wpm+d));save();$('wpmShow').textContent=st.wpm+' сл/м';showHud(!playing);status()}
 
 async function lock(){try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('stage').style.display==='block')lock()});
@@ -210,15 +217,16 @@ $('start').onclick=async()=>{
   lock();
   requestAnimationFrame(()=>{layout();y=0;elapsed=0;apply();$('wpmShow').textContent=st.wpm+' сл/м';$('clock').textContent='0:00 / '+fmt(totalWords/st.wpm*60);countdown()});
 };
+let counting=false,cdTimer=0;
 function countdown(){
-  const el=$('count');el.style.display='flex';let n=st.delay;
+  const el=$('count');el.style.display='flex';let n=st.delay;counting=true;status();
   const step=()=>{
-    if(n===0){el.textContent='';el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');setTimeout(()=>{el.style.display='none';play()},350);return}
+    if(n===0){el.textContent='';el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');cdTimer=setTimeout(()=>{el.style.display='none';counting=false;play()},350);return}
     el.textContent=n;el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');
-    navigator.vibrate?.(40);n--;setTimeout(step,1000);
+    navigator.vibrate?.(40);n--;cdTimer=setTimeout(step,1000);
   };step();
 }
-$('exit').onclick=e=>{e.stopPropagation();pause();$('stage').style.display='none';$('editor').style.display='flex';document.fullscreenElement&&document.exitFullscreen();wakeLock?.release?.();wakeLock=null;syncEditor()};
+$('exit').onclick=e=>{e.stopPropagation();clearTimeout(cdTimer);counting=false;$('count').style.display='none';pause();$('stage').style.display='none';$('editor').style.display='flex';document.fullscreenElement&&document.exitFullscreen();if(!es){wakeLock?.release?.();wakeLock=null}syncEditor();status()};
 $('slower').onclick=e=>{e.stopPropagation();setWpm(-10)};
 $('faster').onclick=e=>{e.stopPropagation();setWpm(10)};
 $('back').onclick=e=>{e.stopPropagation();y-=pxPerWord*st.wpm/60*5;elapsed=Math.max(0,elapsed-5);apply()};
@@ -237,6 +245,40 @@ document.addEventListener('keydown',e=>{
   if(e.key==='+'||e.key==='=')setWpm(10);if(e.key==='-')setWpm(-10);
   if(e.key==='Escape')$('exit').click();
 });
+// remote control: remote.html connects straight to this phone over WebRTC (PeerJS); only commands and status travel, never the script
+let peer=null,es=null,conns=new Set(),rcode=localStorage.getItem('prompter.rc');
+function genCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';for(const b of crypto.getRandomValues(new Uint8Array(6)))c+=a[b%a.length];return c}
+const pid=()=>'prmptr-'+rcode.toLowerCase();
+let stT=0;function status(){if(!es)return;clearTimeout(stT);stT=setTimeout(()=>{
+  const live=$('stage').style.display==='block';
+  const o={mode:!live?'idle':counting?'count':playing?'play':'pause',wpm:st.wpm};
+  for(const c of conns)if(c.open)c.send(o)},100)}
+function rinfo(s){const u=location.host+'/remote.html?c='+rcode;
+  $('remoteInfo').innerHTML=`Пульт <b>${rcode}</b> · ${s}<br>На компьютере открой <code>${u}</code>`}
+function rstate(){rinfo([...conns].some(c=>c.open)?'пульт подключён':'жду пульт…')}
+function remoteOn(){
+  if(!rcode){rcode=genCode();localStorage.setItem('prompter.rc',rcode)}
+  es=true;$('remoteInfo').style.display='block';$('remoteBtn').classList.add('on');rinfo('подключаюсь…');lock();
+  peer=new Peer(pid());
+  peer.on('open',rstate);
+  peer.on('connection',c=>{conns.add(c);
+    c.on('open',()=>{rstate();status()});
+    c.on('data',d=>d&&d.c&&rcmd(d.c));
+    c.on('close',()=>{conns.delete(c);rstate()});});
+  peer.on('disconnected',()=>{rinfo('переподключаюсь…');setTimeout(()=>peer&&!peer.destroyed&&peer.reconnect(),1000)});
+  peer.on('error',e=>{if(e.type==='unavailable-id'){rinfo('код ещё занят, жду…');peer.destroy();peer=null;setTimeout(()=>es&&remoteOn(),3000)}else rinfo('ошибка связи: '+e.type)});
+}
+function remoteOff(){es=null;peer?.destroy();peer=null;conns.clear();$('remoteInfo').style.display='none';$('remoteBtn').classList.remove('on');wakeLock?.release?.();wakeLock=null}
+$('remoteBtn').onclick=()=>es?remoteOff():remoteOn();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&peer&&peer.disconnected&&!peer.destroyed)peer.reconnect()});
+function rcmd(c){
+  const live=$('stage').style.display==='block';
+  if(c==='start'||c==='toggle'){if(!live)$('start').onclick();else if(!counting)(playing?pause:play)()}
+  else if(c==='restart'){if(live)$('exit').click();setTimeout(()=>$('start').onclick(),50)}
+  else if(c==='faster'&&live)setWpm(10);else if(c==='slower'&&live)setWpm(-10);
+  else if(c==='back'&&live)$('back').click();else if(c==='exit'&&live)$('exit').click();
+  else if(c==='ping')status();
+}
 addEventListener('resize',()=>{if($('stage').style.display==='block'){const r=y/(contentH||1);layout();y=r*contentH;apply()}});
 </script>
 </body>
