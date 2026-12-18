@@ -129,7 +129,7 @@ if(SHOW_MIRROR){const d=document.createElement('div');d.className='st';
  d.innerHTML='<span class="lb">Mirror<small>for a beam-splitter rig</small></span><button class="tg" id="mirror"></button>';
  $('set').appendChild(d);
  $('mirror').onclick=()=>{st.mirror=!st.mirror;save();syncEditor()};}
-function bump(o,dir){const n=Math.max(o.min,Math.min(o.max,st[o.k]+dir*o.step));if(n!==st[o.k]){st[o.k]=n;save();syncEditor()}}
+function bump(o,dir){const n=Math.max(o.min,Math.min(o.max,st[o.k]+dir*o.step));if(n!==st[o.k]){st[o.k]=n;save();syncEditor();status()}}
 function hold(b,fn){let t1=0,t2=0;
   const stop=()=>{clearTimeout(t1);clearInterval(t2)};
   b.addEventListener('pointerdown',e=>{e.preventDefault();fn();t1=setTimeout(()=>{t2=setInterval(fn,90)},400)});
@@ -252,7 +252,7 @@ function genCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';for(const
 const pid=()=>'prmptr-'+rcode.toLowerCase();
 let stT=0;function status(){if(!es)return;clearTimeout(stT);stT=setTimeout(()=>{
   const live=$('stage').style.display==='block';
-  const o={mode:!live?'idle':counting?'count':playing?'play':'pause',wpm:st.wpm};
+  const o={mode:!live?'idle':counting?'count':playing?'play':'pause',wpm:st.wpm,set:{wpm:st.wpm,size:st.size,guide:st.guide,delay:st.delay}};
   for(const c of conns)if(c.open)c.send(o)},100)}
 function rinfo(s){const u=location.host+'/remote.html?c='+rcode;
   $('remoteInfo').innerHTML=`Remote <b>${rcode}</b> · ${s}<br>On your computer open <code>${u}</code>`}
@@ -264,7 +264,7 @@ function remoteOn(){
   peer.on('open',rstate);
   peer.on('connection',c=>{conns.add(c);
     c.on('open',()=>{rstate();status();c.send({text:st.text})});
-    c.on('data',d=>{if(!d)return;if(d.c)rcmd(d.c);if(typeof d.text==='string')applyText(d.text,c)});
+    c.on('data',d=>{if(!d)return;if(d.c)rcmd(d.c);if(typeof d.text==='string')applyText(d.text,c);if(d.set)applySet(d.set)});
     c.on('close',()=>{conns.delete(c);rstate()});});
   peer.on('disconnected',()=>{rinfo('reconnecting…');setTimeout(()=>peer&&!peer.destroyed&&peer.reconnect(),1000)});
   peer.on('error',e=>{if(e.type==='unavailable-id'){rinfo('code still in use, waiting…');peer.destroy();peer=null;setTimeout(()=>es&&remoteOn(),3000)}else rinfo('connection error: '+e.type)});
@@ -287,6 +287,13 @@ function applyText(t,from){
   if($('stage').style.display==='block'){from.send({saved:false});return}
   sentText=t;st.text=t;$('text').value=t;save();syncEditor();from.send({saved:true});
   for(const c of conns)if(c!==from&&c.open)c.send({text:t});
+}
+// settings changed from the remote; applied live if the text is rolling
+function applySet(o){
+  for(const [k,v] of Object.entries(o)){const d=SET.find(x=>x.k===k);if(!d||typeof v!=='number')continue;st[k]=Math.max(d.min,Math.min(d.max,v))}
+  save();syncEditor();
+  if($('stage').style.display==='block'){$('wpmShow').textContent=st.wpm+' wpm';const r=y/(contentH||1);layout();y=r*contentH;apply()}
+  status();
 }
 addEventListener('resize',()=>{if($('stage').style.display==='block'){const r=y/(contentH||1);layout();y=r*contentH;apply()}});
 </script>

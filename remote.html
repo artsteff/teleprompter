@@ -18,8 +18,15 @@ button:disabled{opacity:.35;cursor:default}
 #state{font-size:15px;color:var(--dim);margin-bottom:16px;min-height:20px}
 #state b{color:var(--fg)}
 #main{width:100%;padding:34px;font-size:30px;font-weight:800;background:var(--acc);color:#000;border:none;margin-bottom:10px}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .grid button{font-size:20px;padding:20px 8px}
+.sh{font-size:15px;margin:26px 0 8px}
+#set{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:26px}
+.st{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0d0d0d;border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 14px}
+.st .lb{font-size:15px;color:var(--dim);flex:1;line-height:1.15}
+.st .lb small{display:block;font-size:11px;opacity:.8}
+.st button{width:48px;height:46px;padding:0;font-size:24px;line-height:1;border-radius:12px;user-select:none}
+.st .v{min-width:54px;text-align:center;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .txh{display:flex;justify-content:space-between;align-items:baseline;margin:26px 0 8px;font-size:15px}
 #txs{font-size:13px;color:var(--dim)}
@@ -37,11 +44,10 @@ kbd{background:#1a1a1a;border:1px solid var(--line);border-radius:5px;padding:1p
   <button id="main" disabled>Start</button>
   <div class="grid">
     <button data-c="back" disabled>⟲ 5s</button>
-    <button data-c="slower" disabled>−</button>
-    <button data-c="faster" disabled>+</button>
     <button data-c="exit" disabled>Stop</button>
   </div>
-  <div class="grid2"><button data-c="restart" disabled>Restart from the top</button></div>
+  <div class="grid2" style="grid-template-columns:1fr"><button data-c="restart" disabled>Restart from the top</button></div>
+  <div id="set"></div>
   <div class="keys"><kbd>Space</kbd> start / pause · <kbd>←</kbd> back 5s · <kbd>↑</kbd> <kbd>↓</kbd> speed · <kbd>Esc</kbd> stop · <kbd>R</kbd> restart</div>
   <div class="txh"><span>Script</span><span id="txs"></span></div>
   <textarea id="text" disabled placeholder="The phone’s script appears here. Edits go to the phone right away.
@@ -58,6 +64,23 @@ const q=new URLSearchParams(location.search).get('c');
 $('code').value=(q||localStorage.getItem('prompter.remote.rc')||'').toUpperCase();
 function send(c){if(conn&&conn.open)conn.send({c})}
 const LABEL={idle:'Ready',count:'Counting down',play:'Rolling',pause:'Paused'};
+const SET=[
+  {k:'wpm',lb:'Speed',sub:'words per minute',min:60,max:260,step:5},
+  {k:'size',lb:'Font',sub:'text size',min:24,max:120,step:2},
+  {k:'guide',lb:'Reading line',sub:'% from the top',min:10,max:60,step:2,suf:'%'},
+  {k:'delay',lb:'Start delay',sub:'seconds before start',min:0,max:30,step:1,suf:'s'},
+];
+let cur={};
+for(const o of SET){const d=document.createElement('div');d.className='st';
+  d.innerHTML=`<span class="lb">${o.lb}<small>${o.sub}</small></span><button disabled>−</button><span class="v" id="v_${o.k}">-</span><button disabled>+</button>`;
+  const [m,p]=d.querySelectorAll('button');hold(m,()=>bump(o,-1));hold(p,()=>bump(o,1));$('set').appendChild(d);}
+function bump(o,dir){if(cur[o.k]===undefined)return;const n=Math.max(o.min,Math.min(o.max,cur[o.k]+dir*o.step));if(n===cur[o.k])return;
+  cur[o.k]=n;showSet();if(conn&&conn.open)conn.send({set:{[o.k]:n}})}
+function hold(b,fn){let t1=0,t2=0;const stop=()=>{clearTimeout(t1);clearInterval(t2)};
+  b.addEventListener('pointerdown',e=>{if(b.disabled)return;e.preventDefault();fn();t1=setTimeout(()=>{t2=setInterval(fn,90)},400)});
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop));}
+function showSet(){for(const o of SET)$('v_'+o.k).textContent=cur[o.k]===undefined?'-':cur[o.k]+(o.suf||'');
+  const on=!!(conn&&conn.open&&mode);document.querySelectorAll('.st button').forEach(b=>b.disabled=!on)}
 function render(){
   const on=!!(conn&&conn.open),known=on&&!!mode;es=on||null;
   $('main').disabled=!on;
@@ -65,6 +88,7 @@ function render(){
   document.querySelectorAll('[data-c]').forEach(b=>b.disabled=!on||(b.dataset.c!=='restart'&&(mode==='idle'||!known)));
   const ed=on&&mode==='idle';$('text').disabled=!ed;
   if(on&&mode&&mode!=='idle')txs('editing is available when stopped');else if(ed&&dirty)flush();else if(ed&&!$('txs').textContent.includes('✓'))txs('');
+  showSet();
   if(on)$('state').innerHTML=known?`Phone: <b>${LABEL[mode]}</b> · ${wpm} wpm`:'Connected…';
 }
 function dial(){
@@ -72,7 +96,7 @@ function dial(){
   if(peer.disconnected){peer.reconnect();retry=setTimeout(dial,2000);return}
   conn=peer.connect('prmptr-'+code.toLowerCase(),{reliable:true});
   conn.on('open',()=>{render();send('ping')});
-  conn.on('data',d=>{if(!d)return;if(d.mode){mode=d.mode;wpm=d.wpm;render()}
+  conn.on('data',d=>{if(!d)return;if(d.mode){mode=d.mode;wpm=d.wpm;if(d.set)cur=d.set;render()}
     if(typeof d.text==='string'&&d.text!==$('text').value&&(document.activeElement!==$('text')||!dirty)){$('text').value=d.text;txs('synced from phone')}
     if(d.saved===true){if(!dirty)txs('saved on phone ✓')}
     if(d.saved===false)txs('phone is recording - edits will be sent after stop')});
@@ -98,8 +122,8 @@ $('main').onclick=()=>send(mode==='idle'||!mode?'start':'toggle');
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>send(b.dataset.c));
 document.addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||!es)return;
-  const k={' ':mode==='idle'||!mode?'start':'toggle',ArrowLeft:'back',ArrowUp:'faster',ArrowDown:'slower',Escape:'exit',r:'restart',R:'restart'}[e.key];
-  if(k){e.preventDefault();send(k)}
+  const k={' ':mode==='idle'||!mode?'start':'toggle',ArrowLeft:'back',ArrowUp:'+wpm',ArrowDown:'-wpm',Escape:'exit',r:'restart',R:'restart'}[e.key];
+  if(k){e.preventDefault();if(k[1]==='w')bump(SET[0],k[0]==='+'?1:-1);else send(k)}
 });
 if($('code').value.length===6)connect();
 </script>
