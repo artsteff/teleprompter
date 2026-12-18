@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Prompter - пульт</title>
+<title>Prompter - remote</title>
 <style>
 :root{--bg:#000;--fg:#f4f1ea;--dim:#6f6a60;--acc:#ffd84a;--line:#2a2a2a}
 *{box-sizing:border-box}
@@ -31,24 +31,24 @@ kbd{background:#1a1a1a;border:1px solid var(--line);border-radius:5px;padding:1p
 </head>
 <body>
 <main>
-  <h1>Prompter · пульт</h1>
-  <div class="code"><input id="code" maxlength="6" placeholder="КОД" autocomplete="off"><button id="connect">Подключить</button></div>
-  <div id="state">Введи код, который показывает телефон после кнопки «Пульт».</div>
-  <button id="main" disabled>Старт</button>
+  <h1>Prompter · remote</h1>
+  <div class="code"><input id="code" maxlength="6" placeholder="CODE" autocomplete="off"><button id="connect">Connect</button></div>
+  <div id="state">Enter the code the phone shows after you tap “Remote”.</div>
+  <button id="main" disabled>Start</button>
   <div class="grid">
-    <button data-c="back" disabled>⟲ 5с</button>
+    <button data-c="back" disabled>⟲ 5s</button>
     <button data-c="slower" disabled>−</button>
     <button data-c="faster" disabled>+</button>
-    <button data-c="exit" disabled>Стоп</button>
+    <button data-c="exit" disabled>Stop</button>
   </div>
-  <div class="grid2"><button data-c="restart" disabled>Заново с начала</button></div>
-  <div class="keys"><kbd>Пробел</kbd> старт / пауза · <kbd>←</kbd> назад 5с · <kbd>↑</kbd> <kbd>↓</kbd> скорость · <kbd>Esc</kbd> стоп · <kbd>R</kbd> заново</div>
-  <div class="txh"><span>Текст сценария</span><span id="txs"></span></div>
-  <textarea id="text" disabled placeholder="Здесь появится текст с телефона. Правки сразу уходят на телефон.
+  <div class="grid2"><button data-c="restart" disabled>Restart from the top</button></div>
+  <div class="keys"><kbd>Space</kbd> start / pause · <kbd>←</kbd> back 5s · <kbd>↑</kbd> <kbd>↓</kbd> speed · <kbd>Esc</kbd> stop · <kbd>R</kbd> restart</div>
+  <div class="txh"><span>Script</span><span id="txs"></span></div>
+  <textarea id="text" disabled placeholder="The phone’s script appears here. Edits go to the phone right away.
 
-# Заголовок секции
-**жирное** - выделение
-[pause] - пауза-разделитель"></textarea>
+# Section heading
+**bold** - emphasis
+[pause] - pause divider"></textarea>
 </main>
 <script src="peerjs.min.js"></script>
 <script>
@@ -57,15 +57,15 @@ let peer=null,conn=null,code='',mode='',wpm=0,retry=0,es=null;
 const q=new URLSearchParams(location.search).get('c');
 $('code').value=(q||localStorage.getItem('prompter.remote.rc')||'').toUpperCase();
 function send(c){if(conn&&conn.open)conn.send({c})}
-const LABEL={idle:'Ждёт старта',count:'Идёт отсчёт',play:'Текст идёт',pause:'Пауза'};
+const LABEL={idle:'Ready',count:'Counting down',play:'Rolling',pause:'Paused'};
 function render(){
   const on=!!(conn&&conn.open),known=on&&!!mode;es=on||null;
   $('main').disabled=!on;
-  $('main').textContent=!known||mode==='idle'?'Старт':mode==='count'?'Отсчёт…':mode==='play'?'Пауза':'Продолжить';
+  $('main').textContent=!known||mode==='idle'?'Start':mode==='count'?'Counting…':mode==='play'?'Pause':'Resume';
   document.querySelectorAll('[data-c]').forEach(b=>b.disabled=!on||(b.dataset.c!=='restart'&&(mode==='idle'||!known)));
   const ed=on&&mode==='idle';$('text').disabled=!ed;
-  if(on&&mode&&mode!=='idle')txs('текст можно менять, когда запись остановлена');else if(ed&&dirty)flush();else if(ed&&!$('txs').textContent.includes('✓'))txs('');
-  if(on)$('state').innerHTML=known?`Телефон: <b>${LABEL[mode]}</b> · ${wpm} сл/мин`:'Подключено…';
+  if(on&&mode&&mode!=='idle')txs('editing is available when stopped');else if(ed&&dirty)flush();else if(ed&&!$('txs').textContent.includes('✓'))txs('');
+  if(on)$('state').innerHTML=known?`Phone: <b>${LABEL[mode]}</b> · ${wpm} wpm`:'Connected…';
 }
 function dial(){
   clearTimeout(retry);if(!peer||peer.destroyed)return;
@@ -73,24 +73,24 @@ function dial(){
   conn=peer.connect('prmptr-'+code.toLowerCase(),{reliable:true});
   conn.on('open',()=>{render();send('ping')});
   conn.on('data',d=>{if(!d)return;if(d.mode){mode=d.mode;wpm=d.wpm;render()}
-    if(typeof d.text==='string'&&d.text!==$('text').value&&(document.activeElement!==$('text')||!dirty)){$('text').value=d.text;txs('на телефоне')}
-    if(d.saved===true){if(!dirty)txs('сохранено на телефоне ✓')}
-    if(d.saved===false)txs('телефон на записи - правки не приняты, отправлю после стопа')});
-  conn.on('close',()=>{mode='';render();$('state').textContent='Связь с телефоном прервалась, переподключаюсь…';retry=setTimeout(dial,2000)});
+    if(typeof d.text==='string'&&d.text!==$('text').value&&(document.activeElement!==$('text')||!dirty)){$('text').value=d.text;txs('synced from phone')}
+    if(d.saved===true){if(!dirty)txs('saved on phone ✓')}
+    if(d.saved===false)txs('phone is recording - edits will be sent after stop')});
+  conn.on('close',()=>{mode='';render();$('state').textContent='Lost connection to the phone, reconnecting…';retry=setTimeout(dial,2000)});
 }
 function connect(){
   code=$('code').value.trim().toUpperCase();if(code.length<6){$('code').focus();return}
   localStorage.setItem('prompter.remote.rc',code);
   peer?.destroy();conn=null;mode='';render();
-  $('state').textContent='Подключаюсь…';
+  $('state').textContent='Connecting…';
   peer=new Peer();
   peer.on('open',dial);
-  peer.on('error',e=>{if(e.type==='peer-unavailable'){$('state').textContent='Телефон не найден. Нажми на нём «Пульт» и проверь код, жду…';retry=setTimeout(dial,2500)}
-    else $('state').textContent='Ошибка связи: '+e.type});
+  peer.on('error',e=>{if(e.type==='peer-unavailable'){$('state').textContent='Phone not found. Tap “Remote” on it and check the code - waiting…';retry=setTimeout(dial,2500)}
+    else $('state').textContent='Connection error: '+e.type});
 }
 let dirty=false,txT=0;
 const txs=s=>$('txs').textContent=s;
-function flush(){clearTimeout(txT);if(!(conn&&conn.open)||mode!=='idle')return;dirty=false;conn.send({text:$('text').value});txs('отправляю…')}
+function flush(){clearTimeout(txT);if(!(conn&&conn.open)||mode!=='idle')return;dirty=false;conn.send({text:$('text').value});txs('sending…')}
 $('text').addEventListener('input',()=>{dirty=true;txs('…');clearTimeout(txT);txT=setTimeout(flush,500)});
 $('connect').onclick=connect;
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')connect()});

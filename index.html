@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -72,19 +72,19 @@ button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
 <body>
 
 <div id="editor">
-  <div class="head"><h1>Prompter</h1><div class="hb"><button id="remoteBtn">Пульт</button><button id="clear">Очистить</button></div></div>
+  <div class="head"><h1>Prompter</h1><div class="hb"><button id="remoteBtn">Remote</button><button id="clear">Clear</button></div></div>
   <div id="remoteInfo"></div>
-  <textarea id="text" placeholder="Вставь сюда скрипт или ключевые слова.
+  <textarea id="text" placeholder="Paste your script or key points here.
 
-# Заголовок секции - тусклой плашкой
-**жирное** - выделение
-[pause] - пауза-разделитель
-Пустая строка - новый абзац.
-Цифры подсвечиваются автоматически."></textarea>
+# Section heading - shown as a dim label
+**bold** - emphasis
+[pause] - pause divider
+Empty line - new paragraph.
+Numbers are highlighted automatically."></textarea>
   <div id="meta"></div>
   <div id="set"></div>
-  <button id="start" class="primary">Старт</button>
-  <div class="hint">Во время записи: тап по тексту - пауза/продолжить, свайп на паузе - перемотка, кнопки −/+ меняют скорость. Скрипт хранится только на этом устройстве.</div>
+  <button id="start" class="primary">Start</button>
+  <div class="hint">While recording: tap the text to pause/resume, swipe while paused to scroll, −/+ change speed. The script is stored only on this device.</div>
 </div>
 
 <div id="stage">
@@ -92,10 +92,10 @@ button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
   <div id="scroller"><div class="spacer" id="topSpace"></div><div id="content"></div><div class="spacer"></div></div>
   <div id="fadeTop"></div>
   <div id="guide"></div>
-  <div id="pausedTag">ПАУЗА</div>
+  <div id="pausedTag">PAUSED</div>
   <div id="hud">
     <div class="grp"><button id="exit">✕</button><span id="clock">0:00</span></div>
-    <div class="grp"><button id="back">⟲ 5с</button><button id="slower">−</button><span id="wpmShow"></span><button id="faster">+</button></div>
+    <div class="grp"><button id="back">⟲ 5s</button><button id="slower">−</button><span id="wpmShow"></span><button id="faster">+</button></div>
   </div>
 </div>
 
@@ -112,21 +112,21 @@ const save=()=>localStorage.setItem(LS,JSON.stringify(st));
 $('text').value=st.text;
 // settings: big −/+ steppers (hold to repeat)
 const SET=[
-  {k:'wpm',lb:'Скорость',sub:'слов в минуту',min:60,max:260,step:5},
-  {k:'size',lb:'Шрифт',sub:'размер текста',min:24,max:120,step:2},
-  {k:'guide',lb:'Линия чтения',sub:'% от верха экрана',min:10,max:60,step:2,suf:'%'},
-  {k:'delay',lb:'Старт через',sub:'секунд до начала',min:0,max:30,step:1,suf:'с'},
+  {k:'wpm',lb:'Speed',sub:'words per minute',min:60,max:260,step:5},
+  {k:'size',lb:'Font',sub:'text size',min:24,max:120,step:2},
+  {k:'guide',lb:'Reading line',sub:'% from the top',min:10,max:60,step:2,suf:'%'},
+  {k:'delay',lb:'Start delay',sub:'seconds before start',min:0,max:30,step:1,suf:'s'},
 ];
 for(const o of SET){
   const d=document.createElement('div');d.className='st';
-  d.innerHTML=`<span class="lb">${o.lb}<small>${o.sub}</small></span><button aria-label="меньше">−</button><span class="v" id="v_${o.k}"></span><button aria-label="больше">+</button>`;
+  d.innerHTML=`<span class="lb">${o.lb}<small>${o.sub}</small></span><button aria-label="less">−</button><span class="v" id="v_${o.k}"></span><button aria-label="more">+</button>`;
   const [m,p]=d.querySelectorAll('button');hold(m,()=>bump(o,-1));hold(p,()=>bump(o,1));
   $('set').appendChild(d);
 }
 // mirror mode is for a beam-splitter rig; hidden until one is bought - set SHOW_MIRROR=true to bring it back
 const SHOW_MIRROR=false;if(!SHOW_MIRROR)st.mirror=false;
 if(SHOW_MIRROR){const d=document.createElement('div');d.className='st';
- d.innerHTML='<span class="lb">Зеркало<small>для суфлёра со стеклом</small></span><button class="tg" id="mirror"></button>';
+ d.innerHTML='<span class="lb">Mirror<small>for a beam-splitter rig</small></span><button class="tg" id="mirror"></button>';
  $('set').appendChild(d);
  $('mirror').onclick=()=>{st.mirror=!st.mirror;save();syncEditor()};}
 function bump(o,dir){const n=Math.max(o.min,Math.min(o.max,st[o.k]+dir*o.step));if(n!==st[o.k]){st[o.k]=n;save();syncEditor()}}
@@ -139,20 +139,20 @@ function words(t){return (t.replace(/\[pause\]|^#.*$/gim,'').match(/\S+/g)||[]).
 function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function syncEditor(){
   for(const o of SET)$('v_'+o.k).textContent=st[o.k]+(o.suf||'');
-  if(SHOW_MIRROR){$('mirror').textContent=st.mirror?'Вкл':'Выкл';$('mirror').classList.toggle('on',st.mirror)}
+  if(SHOW_MIRROR){$('mirror').textContent=st.mirror?'On':'Off';$('mirror').classList.toggle('on',st.mirror)}
   sendText();
-  const w=words(st.text);$('meta').textContent=w?`${w} слов · ≈ ${fmt(w/st.wpm*60)} при ${st.wpm} сл/мин`:'';
+  const w=words(st.text);$('meta').textContent=w?`${w} words · ≈ ${fmt(w/st.wpm*60)} at ${st.wpm} wpm`:'';
 }
 $('text').addEventListener('input',e=>{st.text=e.target.value;save();syncEditor()});
 syncEditor();
 // clear with 5s undo
 let undoText=null,undoTimer=0;
 $('clear').onclick=()=>{
-  if(undoText!==null){st.text=undoText;$('text').value=undoText;undoText=null;clearTimeout(undoTimer);$('clear').textContent='Очистить';save();syncEditor();return}
+  if(undoText!==null){st.text=undoText;$('text').value=undoText;undoText=null;clearTimeout(undoTimer);$('clear').textContent='Clear';save();syncEditor();return}
   if(!st.text)return;
   undoText=st.text;st.text='';$('text').value='';save();syncEditor();$('text').focus();
-  $('clear').textContent='Вернуть';
-  undoTimer=setTimeout(()=>{undoText=null;$('clear').textContent='Очистить'},5000);
+  $('clear').textContent='Undo';
+  undoTimer=setTimeout(()=>{undoText=null;$('clear').textContent='Clear'},5000);
 };
 
 // render script
@@ -204,7 +204,7 @@ function tick(t){
 function play(){if(playing)return;playing=true;$('pausedTag').style.display='none';last=performance.now();raf=requestAnimationFrame(tick);showHud(false);status()}
 function pause(){playing=false;cancelAnimationFrame(raf);$('pausedTag').style.display='block';showHud(true);status()}
 function showHud(keep){$('hud').classList.remove('hide');clearTimeout(hudTimer);if(!keep)hudTimer=setTimeout(()=>playing&&$('hud').classList.add('hide'),2500)}
-function setWpm(d){st.wpm=Math.max(60,Math.min(260,st.wpm+d));save();$('wpmShow').textContent=st.wpm+' сл/м';showHud(!playing);status()}
+function setWpm(d){st.wpm=Math.max(60,Math.min(260,st.wpm+d));save();$('wpmShow').textContent=st.wpm+' wpm';showHud(!playing);status()}
 
 async function lock(){try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('stage').style.display==='block')lock()});
@@ -216,7 +216,7 @@ $('start').onclick=async()=>{
   $('stage').classList.toggle('mirror',st.mirror);
   try{await document.documentElement.requestFullscreen?.()}catch(e){}
   lock();
-  requestAnimationFrame(()=>{layout();y=0;elapsed=0;apply();$('wpmShow').textContent=st.wpm+' сл/м';$('clock').textContent='0:00 / '+fmt(totalWords/st.wpm*60);countdown()});
+  requestAnimationFrame(()=>{layout();y=0;elapsed=0;apply();$('wpmShow').textContent=st.wpm+' wpm';$('clock').textContent='0:00 / '+fmt(totalWords/st.wpm*60);countdown()});
 };
 let counting=false,cdTimer=0;
 function countdown(){
@@ -255,19 +255,19 @@ let stT=0;function status(){if(!es)return;clearTimeout(stT);stT=setTimeout(()=>{
   const o={mode:!live?'idle':counting?'count':playing?'play':'pause',wpm:st.wpm};
   for(const c of conns)if(c.open)c.send(o)},100)}
 function rinfo(s){const u=location.host+'/remote.html?c='+rcode;
-  $('remoteInfo').innerHTML=`Пульт <b>${rcode}</b> · ${s}<br>На компьютере открой <code>${u}</code>`}
-function rstate(){rinfo([...conns].some(c=>c.open)?'пульт подключён':'жду пульт…')}
+  $('remoteInfo').innerHTML=`Remote <b>${rcode}</b> · ${s}<br>On your computer open <code>${u}</code>`}
+function rstate(){rinfo([...conns].some(c=>c.open)?'remote connected':'waiting for remote…')}
 function remoteOn(){
   if(!rcode){rcode=genCode();localStorage.setItem('prompter.rc',rcode)}
-  es=true;$('remoteInfo').style.display='block';$('remoteBtn').classList.add('on');rinfo('подключаюсь…');lock();
+  es=true;$('remoteInfo').style.display='block';$('remoteBtn').classList.add('on');rinfo('connecting…');lock();
   peer=new Peer(pid());
   peer.on('open',rstate);
   peer.on('connection',c=>{conns.add(c);
     c.on('open',()=>{rstate();status();c.send({text:st.text})});
     c.on('data',d=>{if(!d)return;if(d.c)rcmd(d.c);if(typeof d.text==='string')applyText(d.text,c)});
     c.on('close',()=>{conns.delete(c);rstate()});});
-  peer.on('disconnected',()=>{rinfo('переподключаюсь…');setTimeout(()=>peer&&!peer.destroyed&&peer.reconnect(),1000)});
-  peer.on('error',e=>{if(e.type==='unavailable-id'){rinfo('код ещё занят, жду…');peer.destroy();peer=null;setTimeout(()=>es&&remoteOn(),3000)}else rinfo('ошибка связи: '+e.type)});
+  peer.on('disconnected',()=>{rinfo('reconnecting…');setTimeout(()=>peer&&!peer.destroyed&&peer.reconnect(),1000)});
+  peer.on('error',e=>{if(e.type==='unavailable-id'){rinfo('code still in use, waiting…');peer.destroy();peer=null;setTimeout(()=>es&&remoteOn(),3000)}else rinfo('connection error: '+e.type)});
 }
 function remoteOff(){es=null;peer?.destroy();peer=null;conns.clear();$('remoteInfo').style.display='none';$('remoteBtn').classList.remove('on');wakeLock?.release?.();wakeLock=null}
 $('remoteBtn').onclick=()=>es?remoteOff():remoteOn();
