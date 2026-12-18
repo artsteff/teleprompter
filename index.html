@@ -140,6 +140,7 @@ function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s
 function syncEditor(){
   for(const o of SET)$('v_'+o.k).textContent=st[o.k]+(o.suf||'');
   if(SHOW_MIRROR){$('mirror').textContent=st.mirror?'Вкл':'Выкл';$('mirror').classList.toggle('on',st.mirror)}
+  sendText();
   const w=words(st.text);$('meta').textContent=w?`${w} слов · ≈ ${fmt(w/st.wpm*60)} при ${st.wpm} сл/мин`:'';
 }
 $('text').addEventListener('input',e=>{st.text=e.target.value;save();syncEditor()});
@@ -246,7 +247,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape')$('exit').click();
 });
 // remote control: remote.html connects straight to this phone over WebRTC (PeerJS); only commands and status travel, never the script
-let peer=null,es=null,conns=new Set(),rcode=localStorage.getItem('prompter.rc');
+var peer=null,es=null,conns=new Set(),rcode=localStorage.getItem('prompter.rc');
 function genCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';for(const b of crypto.getRandomValues(new Uint8Array(6)))c+=a[b%a.length];return c}
 const pid=()=>'prmptr-'+rcode.toLowerCase();
 let stT=0;function status(){if(!es)return;clearTimeout(stT);stT=setTimeout(()=>{
@@ -262,8 +263,8 @@ function remoteOn(){
   peer=new Peer(pid());
   peer.on('open',rstate);
   peer.on('connection',c=>{conns.add(c);
-    c.on('open',()=>{rstate();status()});
-    c.on('data',d=>d&&d.c&&rcmd(d.c));
+    c.on('open',()=>{rstate();status();c.send({text:st.text})});
+    c.on('data',d=>{if(!d)return;if(d.c)rcmd(d.c);if(typeof d.text==='string')applyText(d.text,c)});
     c.on('close',()=>{conns.delete(c);rstate()});});
   peer.on('disconnected',()=>{rinfo('переподключаюсь…');setTimeout(()=>peer&&!peer.destroyed&&peer.reconnect(),1000)});
   peer.on('error',e=>{if(e.type==='unavailable-id'){rinfo('код ещё занят, жду…');peer.destroy();peer=null;setTimeout(()=>es&&remoteOn(),3000)}else rinfo('ошибка связи: '+e.type)});
@@ -278,6 +279,14 @@ function rcmd(c){
   else if(c==='faster'&&live)setWpm(10);else if(c==='slower'&&live)setWpm(-10);
   else if(c==='back'&&live)$('back').click();else if(c==='exit'&&live)$('exit').click();
   else if(c==='ping')status();
+}
+// script text is synced both ways while the phone is not recording
+var sentText=null,txT=0;
+function sendText(){if(!es||st.text===sentText)return;clearTimeout(txT);txT=setTimeout(()=>{sentText=st.text;for(const c of conns)if(c.open)c.send({text:st.text})},400)}
+function applyText(t,from){
+  if($('stage').style.display==='block'){from.send({saved:false});return}
+  sentText=t;st.text=t;$('text').value=t;save();syncEditor();from.send({saved:true});
+  for(const c of conns)if(c!==from&&c.open)c.send({text:t});
 }
 addEventListener('resize',()=>{if($('stage').style.display==='block'){const r=y/(contentH||1);layout();y=r*contentH;apply()}});
 </script>
