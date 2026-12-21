@@ -28,7 +28,9 @@ button:disabled{opacity:.35;cursor:default}
 .st button{width:48px;height:46px;padding:0;font-size:24px;line-height:1;border-radius:12px;user-select:none}
 .st .v{min-width:54px;text-align:center;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.txh{display:flex;justify-content:space-between;align-items:baseline;margin:26px 0 8px;font-size:15px}
+.txh{display:flex;justify-content:space-between;align-items:center;margin:26px 0 8px;font-size:15px}
+#clr{padding:8px 16px;font-size:15px}
+#txs{margin-left:8px}
 #txs{font-size:13px;color:var(--dim)}
 #text{width:100%;height:46vh;min-height:220px;background:#0d0d0d;color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:14px;font:16px/1.5 -apple-system,system-ui,sans-serif;resize:vertical}
 #text:disabled{opacity:.45}
@@ -49,7 +51,7 @@ kbd{background:#1a1a1a;border:1px solid var(--line);border-radius:5px;padding:1p
   <div class="grid2" style="grid-template-columns:1fr"><button data-c="restart" disabled>Restart from the top</button></div>
   <div id="set"></div>
   <div class="keys"><kbd>Space</kbd> start / pause · <kbd>←</kbd> back 5s · <kbd>↑</kbd> <kbd>↓</kbd> speed · <kbd>Esc</kbd> stop · <kbd>R</kbd> restart</div>
-  <div class="txh"><span>Script</span><span id="txs"></span></div>
+  <div class="txh"><span>Script <span id="txs"></span></span><button id="clr" disabled>Clear</button></div>
   <textarea id="text" disabled placeholder="The phone’s script appears here. Edits go to the phone right away.
 
 # Section heading
@@ -87,7 +89,7 @@ function render(){
   $('main').disabled=!on;
   $('main').textContent=!known||mode==='idle'?'Start':mode==='count'?'Counting…':mode==='play'?'Pause':'Resume';
   document.querySelectorAll('[data-c]').forEach(b=>b.disabled=!on||(b.dataset.c!=='restart'&&(mode==='idle'||!known)));
-  const ed=on&&mode==='idle';$('text').disabled=!ed;
+  const ed=on&&mode==='idle';$('text').disabled=!ed;$('clr').disabled=!ed;
   if(on&&mode&&mode!=='idle')txs('editing is available when stopped');else if(ed&&dirty)flush();else if(ed&&!$('txs').textContent.includes('✓'))txs('');
   showSet();
   if(on)$('state').innerHTML=known?`Phone: <b>${LABEL[mode]}</b> · ${wpm} wpm`:'Connected…';
@@ -117,6 +119,14 @@ let dirty=false,txT=0;
 const txs=s=>$('txs').textContent=s;
 function flush(){clearTimeout(txT);if(!(conn&&conn.open)||mode!=='idle')return;dirty=false;conn.send({text:$('text').value});txs('sending…')}
 $('text').addEventListener('input',()=>{dirty=true;txs('…');clearTimeout(txT);txT=setTimeout(flush,500)});
+// clear in one click, with a 5s undo
+let undo=null,undoT=0;
+$('clr').onclick=()=>{
+  if(undo!==null){$('text').value=undo;undo=null;clearTimeout(undoT);$('clr').textContent='Clear'}
+  else{if(!$('text').value)return;undo=$('text').value;$('text').value='';$('clr').textContent='Undo';
+    undoT=setTimeout(()=>{undo=null;$('clr').textContent='Clear'},5000);$('text').focus()}
+  dirty=true;flush();
+};
 $('connect').onclick=connect;
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')connect()});
 $('main').onclick=()=>send(mode==='idle'||!mode?'start':'toggle');
