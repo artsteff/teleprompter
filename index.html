@@ -45,15 +45,12 @@ button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
 #scroller{position:absolute;left:0;right:0;top:0;will-change:transform;padding:0 6vw}
 #stage.mirror #scroller{transform-origin:center}
 #content{font-weight:500;line-height:1.35;letter-spacing:-.005em}
-#content p{margin:0 0 .7em}
+#content p{margin:0}
 #content h2{font-size:.6em;color:var(--dim);text-transform:uppercase;letter-spacing:.12em;margin:1.2em 0 .5em;font-weight:600}
 #content .n{color:var(--acc);font-weight:800}
 #content b{font-weight:800}
-#content .note{color:#5c5852;font-style:italic;font-size:calc(var(--ns,.65)*1em)}
-#content p.cue{font-size:calc(var(--ns,.65)*1em);margin-bottom:0}
-#content p:has(+p.cue){margin-bottom:0}
-#content .blk{margin-bottom:.7em}
-#content .blk>:last-child{margin-bottom:0}
+#content .note{color:#5aa9ff;font-style:italic;font-size:calc(var(--ns,.65)*1em)}
+#content p.cue{font-size:calc(var(--ns,.65)*1em)}
 #content p.cue .note{font-size:1em}
 #content .div{display:block;border-top:2px solid #2a2a2a;margin:.3em 0 .9em}
 #content .pause{display:block;color:var(--dim);font-size:.5em;letter-spacing:.2em;text-align:center;margin:.4em 0 1em}
@@ -85,7 +82,8 @@ button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
 
 # Section heading - shown as a dim label
 **bold** - emphasis
-[comment] on its own line - dark grey, no gaps around it, not counted as words
+[comment] - blue, not counted as words
+One Enter = new line, empty line = pause gap
 Empty line - new paragraph.
 Numbers are highlighted in yellow."></textarea>
   <div id="meta"></div>
@@ -171,24 +169,24 @@ function inline(s){
   return s.replace(/[€$£]?\d+(?:[.,\s]\d{3})*(?:[.,]\d+)?(?:\s?(?:%|k|K|M|млн|тыс|млрд|bn)|%|x|х)?/g,m=>`<span class="n">${m}</span>`);
 }
 function render(t){
-  const blocks=t.replace(/\r/g,'').split(/\n\s*\n/);
-  return blocks.map(b=>{
-    b=b.trim();if(!b)return'';
-    return '<div class="blk">'+b.split('\n').map(line=>{
-      line=line.trim();
-      if(/^#+\s/.test(line))return`<h2>${esc(line.replace(/^#+\s/,''))}</h2>`;
-      // [comments] are shown dark grey and are not counted as spoken words;
-      // a line holding only comments is a cue: notes size, no gap before or after it (only a blank line in the text adds one)
-      const parts=line.replace(/^[-*]\s+/,'').split(/(\[[^\]]*\])/),isNote=p=>/^\[.*\]$/.test(p);
-      const cue=parts.every(p=>isNote(p)||!p.trim());
-      return(cue?'<p class="cue">':'<p>')+parts.map(p=>isNote(p)?`<span class="note">${esc(p)}</span>`:inline(p)).join('')+'</p>';
-    }).join('')+'</div>';
-  }).join('');
+  // one Enter = just a new line, no gap; each empty line (two Enters) = one pause gap
+  let gap=0,out='';
+  for(let line of t.replace(/\r/g,'').split('\n')){
+    line=line.trim();
+    if(!line){if(out)gap++;continue}
+    const mt=gap?` style="margin-top:${gap*.7}em"`:'';gap=0;
+    if(/^#+\s/.test(line)){out+=`<h2${mt}>${esc(line.replace(/^#+\s/,''))}</h2>`;continue}
+    // [comments] are blue and are not counted as spoken words; a line holding only comments is a smaller cue
+    const parts=line.replace(/^[-*]\s+/,'').split(/(\[[^\]]*\])/),isNote=p=>/^\[.*\]$/.test(p);
+    const cue=parts.every(p=>isNote(p)||!p.trim());
+    out+=`<p${cue?' class="cue"':''}${mt}>`+parts.map(p=>isNote(p)?`<span class="note">${esc(p)}</span>`:inline(p)).join('')+'</p>';
+  }
+  return out;
 }
 
 // prompter engine
 let cues=[],y=0,playing=false,last=0,elapsed=0,pxPerWord=0,contentH=0,totalWords=1,raf=0,hudTimer=0,wakeLock=null;
-const sc=$('scroller'),CUE_FAST=4;
+const sc=$('scroller'),CUE_FAST=2.5;
 function layout(){
   const c=$('content');c.style.fontSize=st.size+'px';c.style.setProperty('--ns',st.note/100);
   const g=innerHeight*st.guide/100;
@@ -198,7 +196,7 @@ function layout(){
   contentH=c.offsetHeight;totalWords=Math.max(1,words(st.text));
   // comment lines hold no spoken words: they get no reading time and glide past the reading line fast
   const top=c.getBoundingClientRect().top;let cueH=0;
-  cues=[...c.querySelectorAll('p.cue')].map(e=>{const r=e.getBoundingClientRect(),n=e.nextElementSibling,b=n?n.getBoundingClientRect().top:r.bottom;cueH+=b-r.top;return[r.top-top,b-top]});
+  cues=[...c.querySelectorAll('p.cue')].map(e=>{const r=e.getBoundingClientRect(),b=r.bottom;cueH+=b-r.top;return[r.top-top,b-top]});
   pxPerWord=Math.max(contentH-cueH,contentH*.2)/totalWords;
 }
 function apply(){
