@@ -69,6 +69,7 @@ const SET=[
   {k:'size',lb:'Font',sub:'text size',min:24,max:120,step:2},
   {k:'guide',lb:'Reading line',sub:'% from the top',min:10,max:60,step:2,suf:'%'},
   {k:'delay',lb:'Start delay',sub:'seconds before start',min:0,max:30,step:1,suf:'s'},
+  {k:'note',lb:'Notes size',sub:'% of text size',min:30,max:100,step:5,suf:'%'},
 ];
 let cur={};
 for(const o of SET){const d=document.createElement('div');d.className='st';

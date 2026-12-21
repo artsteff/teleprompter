@@ -49,7 +49,9 @@ button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
 #content h2{font-size:.6em;color:var(--dim);text-transform:uppercase;letter-spacing:.12em;margin:1.2em 0 .5em;font-weight:600}
 #content .n{color:var(--acc);font-weight:800}
 #content b{font-weight:800}
-#content .note{color:#5c5852;font-style:italic}
+#content .note{color:#5c5852;font-style:italic;font-size:calc(var(--ns,.6)*1em)}
+#content p.cue{font-size:calc(var(--ns,.6)*1em);margin-bottom:.9em}
+#content p.cue .note{font-size:1em}
 #content .div{display:block;border-top:2px solid #2a2a2a;margin:.3em 0 .9em}
 #content .pause{display:block;color:var(--dim);font-size:.5em;letter-spacing:.2em;text-align:center;margin:.4em 0 1em}
 .spacer{height:100vh}
@@ -107,7 +109,7 @@ Numbers are highlighted in yellow."></textarea>
 <script>
 const $=id=>document.getElementById(id);
 const LS='prompter.v1';
-const st=Object.assign({text:'',wpm:140,size:44,guide:30,mirror:false,delay:10},JSON.parse(localStorage.getItem(LS)||'{}'));
+const st=Object.assign({text:'',wpm:140,size:44,guide:30,mirror:false,delay:10,note:60},JSON.parse(localStorage.getItem(LS)||'{}'));
 const save=()=>localStorage.setItem(LS,JSON.stringify(st));
 
 // editor bindings
@@ -118,6 +120,7 @@ const SET=[
   {k:'size',lb:'Font',sub:'text size',min:24,max:120,step:2},
   {k:'guide',lb:'Reading line',sub:'% from the top',min:10,max:60,step:2,suf:'%'},
   {k:'delay',lb:'Start delay',sub:'seconds before start',min:0,max:30,step:1,suf:'s'},
+  {k:'note',lb:'Notes size',sub:'% of text size',min:30,max:100,step:5,suf:'%'},
 ];
 for(const o of SET){
   const d=document.createElement('div');d.className='st';
@@ -172,7 +175,10 @@ function render(t){
       line=line.trim();
       if(/^#+\s/.test(line))return`<h2>${esc(line.replace(/^#+\s/,''))}</h2>`;
       // [notes] and "/////" markers are shown dark grey and are not counted as spoken words
-      return'<p>'+line.replace(/^[-*]\s+/,'').split(/(\[[^\]]*\]|\/(?:\s?\/){4,})/).map(p=>/^\[.*\]$|^\/(?:\s?\/){4,}$/.test(p)?`<span class="note">${esc(p)}</span>`:inline(p)).join('')+'</p>';
+      // a line with only notes gets the smaller notes size as a whole, so it takes less height
+      const parts=line.replace(/^[-*]\s+/,'').split(/(\[[^\]]*\]|\/(?:\s?\/){4,})/),isNote=p=>/^\[.*\]$|^\/(?:\s?\/){4,}$/.test(p);
+      const cue=parts.every(p=>isNote(p)||!p.trim());
+      return(cue?'<p class="cue">':'<p>')+parts.map(p=>isNote(p)?`<span class="note">${esc(p)}</span>`:inline(p)).join('')+'</p>';
     }).join('');
   }).join('');
 }
@@ -181,7 +187,7 @@ function render(t){
 let y=0,playing=false,last=0,elapsed=0,pxPerWord=0,contentH=0,totalWords=1,raf=0,hudTimer=0,wakeLock=null;
 const sc=$('scroller');
 function layout(){
-  const c=$('content');c.style.fontSize=st.size+'px';
+  const c=$('content');c.style.fontSize=st.size+'px';c.style.setProperty('--ns',st.note/100);
   const g=innerHeight*st.guide/100;
   $('topSpace').style.height=g+'px';
   $('guide').style.top=g+'px';
@@ -254,7 +260,7 @@ function genCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';for(const
 const pid=()=>'prmptr-'+rcode.toLowerCase();
 let stT=0;function status(){if(!es)return;clearTimeout(stT);stT=setTimeout(()=>{
   const live=$('stage').style.display==='block';
-  const o={mode:!live?'idle':counting?'count':playing?'play':'pause',wpm:st.wpm,set:{wpm:st.wpm,size:st.size,guide:st.guide,delay:st.delay}};
+  const o={mode:!live?'idle':counting?'count':playing?'play':'pause',wpm:st.wpm,set:{wpm:st.wpm,size:st.size,guide:st.guide,delay:st.delay,note:st.note}};
   for(const c of conns)if(c.open)c.send(o)},100)}
 function rinfo(s){const u=location.host+'/remote.html?c='+rcode;
   $('remoteInfo').innerHTML=`Remote <b>${rcode}</b> · ${s}<br>On your computer open <code>${u}</code>`}
