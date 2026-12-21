@@ -80,8 +80,7 @@ button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
 
 # Section heading - shown as a dim label
 **bold** - emphasis
-[note] - dark grey on the prompter, not read aloud
-///// - divider line
+[note] and ///// - dark grey, not counted as words
 Empty line - new paragraph.
 Numbers are highlighted in yellow."></textarea>
   <div id="meta"></div>
@@ -172,10 +171,8 @@ function render(t){
     return b.split('\n').map(line=>{
       line=line.trim();
       if(/^#+\s/.test(line))return`<h2>${esc(line.replace(/^#+\s/,''))}</h2>`;
-      // a leading "/////" marks a cue line: the slashes are hidden, a bare "/////" is a divider
-      line=line.replace(/^\/(?:\s?\/){4,}\s*/,'');if(!line)return'<span class="div"></span>';
-      // [anything in square brackets] is a director's note: dark grey, not read aloud, not counted
-      return'<p>'+line.replace(/^[-*]\s+/,'').split(/(\[[^\]]*\])/).map(p=>/^\[.*\]$/.test(p)?`<span class="note">${esc(p.slice(1,-1).trim())}</span>`:inline(p)).join('')+'</p>';
+      // [notes] and "/////" markers are shown dark grey and are not counted as spoken words
+      return'<p>'+line.replace(/^[-*]\s+/,'').split(/(\[[^\]]*\]|\/(?:\s?\/){4,})/).map(p=>/^\[.*\]$|^\/(?:\s?\/){4,}$/.test(p)?`<span class="note">${esc(p)}</span>`:inline(p)).join('')+'</p>';
     }).join('');
   }).join('');
 }
