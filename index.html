@@ -50,7 +50,10 @@ button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
 #content .n{color:var(--acc);font-weight:800}
 #content b{font-weight:800}
 #content .note{color:#5c5852;font-style:italic;font-size:calc(var(--ns,.65)*1em)}
-#content p.cue{font-size:calc(var(--ns,.65)*1em);margin-bottom:.15em}
+#content p.cue{font-size:calc(var(--ns,.65)*1em);margin-bottom:0}
+#content p:has(+p.cue){margin-bottom:0}
+#content .blk{margin-bottom:.7em}
+#content .blk>:last-child{margin-bottom:0}
 #content p.cue .note{font-size:1em}
 #content .div{display:block;border-top:2px solid #2a2a2a;margin:.3em 0 .9em}
 #content .pause{display:block;color:var(--dim);font-size:.5em;letter-spacing:.2em;text-align:center;margin:.4em 0 1em}
@@ -82,7 +85,7 @@ button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
 
 # Section heading - shown as a dim label
 **bold** - emphasis
-[note] and ///// - dark grey, not counted as words
+[comment] on its own line - dark grey, no gaps around it, not counted as words
 Empty line - new paragraph.
 Numbers are highlighted in yellow."></textarea>
   <div id="meta"></div>
@@ -140,7 +143,7 @@ function hold(b,fn){let t1=0,t2=0;
   b.addEventListener('pointerdown',e=>{e.preventDefault();fn();t1=setTimeout(()=>{t2=setInterval(fn,90)},400)});
   ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop));
   b.addEventListener('contextmenu',e=>e.preventDefault());}
-function words(t){return (t.replace(/\[[^\]]*\]|\/(?:\s?\/){4,}|^#.*$/gm,'').match(/\S+/g)||[]).length}
+function words(t){return (t.replace(/\[[^\]]*\]|^#.*$/gm,'').match(/\S+/g)||[]).length}
 function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function syncEditor(){
   for(const o of SET)$('v_'+o.k).textContent=st[o.k]+(o.suf||'');
@@ -171,15 +174,15 @@ function render(t){
   const blocks=t.replace(/\r/g,'').split(/\n\s*\n/);
   return blocks.map(b=>{
     b=b.trim();if(!b)return'';
-    return b.split('\n').map(line=>{
+    return '<div class="blk">'+b.split('\n').map(line=>{
       line=line.trim();
       if(/^#+\s/.test(line))return`<h2>${esc(line.replace(/^#+\s/,''))}</h2>`;
-      // [notes] and "/////" markers are shown dark grey and are not counted as spoken words
-      // a line starting with "/////" or holding only notes gets the smaller notes size as a whole, so it takes less height
-      const parts=line.replace(/^[-*]\s+/,'').split(/(\[[^\]]*\]|\/(?:\s?\/){4,})/),isNote=p=>/^\[.*\]$|^\/(?:\s?\/){4,}$/.test(p);
-      const cue=/^\/(?:\s?\/){4,}/.test(line)||parts.every(p=>isNote(p)||!p.trim());
+      // [comments] are shown dark grey and are not counted as spoken words;
+      // a line holding only comments is a cue: notes size, no gap before or after it (only a blank line in the text adds one)
+      const parts=line.replace(/^[-*]\s+/,'').split(/(\[[^\]]*\])/),isNote=p=>/^\[.*\]$/.test(p);
+      const cue=parts.every(p=>isNote(p)||!p.trim());
       return(cue?'<p class="cue">':'<p>')+parts.map(p=>isNote(p)?`<span class="note">${esc(p)}</span>`:inline(p)).join('')+'</p>';
-    }).join('');
+    }).join('')+'</div>';
   }).join('');
 }
 
