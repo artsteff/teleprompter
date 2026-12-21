@@ -49,8 +49,8 @@ button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
 #content h2{font-size:.6em;color:var(--dim);text-transform:uppercase;letter-spacing:.12em;margin:1.2em 0 .5em;font-weight:600}
 #content .n{color:var(--acc);font-weight:800}
 #content b{font-weight:800}
-#content .note{color:#5c5852;font-style:italic;font-size:calc(var(--ns,.6)*1em)}
-#content p.cue{font-size:calc(var(--ns,.6)*1em);margin-bottom:.9em}
+#content .note{color:#5c5852;font-style:italic;font-size:calc(var(--ns,.65)*1em)}
+#content p.cue{font-size:calc(var(--ns,.65)*1em);margin-bottom:.9em}
 #content p.cue .note{font-size:1em}
 #content .div{display:block;border-top:2px solid #2a2a2a;margin:.3em 0 .9em}
 #content .pause{display:block;color:var(--dim);font-size:.5em;letter-spacing:.2em;text-align:center;margin:.4em 0 1em}
@@ -109,7 +109,7 @@ Numbers are highlighted in yellow."></textarea>
 <script>
 const $=id=>document.getElementById(id);
 const LS='prompter.v1';
-const st=Object.assign({text:'',wpm:140,size:44,guide:30,mirror:false,delay:10,note:60},JSON.parse(localStorage.getItem(LS)||'{}'));
+const st=Object.assign({text:'',wpm:140,size:44,guide:30,mirror:false,delay:10,note:65},JSON.parse(localStorage.getItem(LS)||'{}'));
 const save=()=>localStorage.setItem(LS,JSON.stringify(st));
 
 // editor bindings
@@ -175,9 +175,9 @@ function render(t){
       line=line.trim();
       if(/^#+\s/.test(line))return`<h2>${esc(line.replace(/^#+\s/,''))}</h2>`;
       // [notes] and "/////" markers are shown dark grey and are not counted as spoken words
-      // a line with only notes gets the smaller notes size as a whole, so it takes less height
+      // a line starting with "/////" or holding only notes gets the smaller notes size as a whole, so it takes less height
       const parts=line.replace(/^[-*]\s+/,'').split(/(\[[^\]]*\]|\/(?:\s?\/){4,})/),isNote=p=>/^\[.*\]$|^\/(?:\s?\/){4,}$/.test(p);
-      const cue=parts.every(p=>isNote(p)||!p.trim());
+      const cue=/^\/(?:\s?\/){4,}/.test(line)||parts.every(p=>isNote(p)||!p.trim());
       return(cue?'<p class="cue">':'<p>')+parts.map(p=>isNote(p)?`<span class="note">${esc(p)}</span>`:inline(p)).join('')+'</p>';
     }).join('');
   }).join('');
