@@ -72,6 +72,10 @@ button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
 #stage.cam{background:transparent}
 #stage.cam #cam,#stage.cam #shade{display:block}
 #stage.cam #fadeTop{display:none}
+#view{position:absolute;inset:0;overflow:hidden}
+/* camera mode: text lives in the top half only and melts into fog above the reading line and below the middle */
+#stage.cam #view{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--g,12%),#000 38%,transparent 52%);mask-image:linear-gradient(to bottom,transparent 0,#000 var(--g,12%),#000 38%,transparent 52%)}
+#stage.cam #shade{background:linear-gradient(#000 0,#000 40%,transparent 58%)}
 #again{display:none}
 #stage.cam #again{display:inline-block;background:var(--acc);color:#000;border:none;font-weight:800;font-size:20px;padding:14px 28px}
 #stage.cam #hud>.grp:last-child,#stage.cam #clock{display:none}
@@ -123,7 +127,7 @@ Numbers are highlighted in yellow."></textarea>
   <div id="shade"></div>
   <div id="prog"></div>
   <div id="rec"><i></i><span id="recT">REC</span></div>
-  <div id="scroller"><div class="spacer" id="topSpace"></div><div id="content"></div><div class="spacer"></div></div>
+  <div id="view"><div id="scroller"><div class="spacer" id="topSpace"></div><div id="content"></div><div class="spacer"></div></div></div>
   <div id="fadeTop"></div>
   <div id="guide"></div>
   <div id="pausedTag">PAUSED</div>
@@ -226,7 +230,7 @@ function layout(){
   const c=$('content');c.style.fontSize=st.size+'px';c.style.setProperty('--ns',st.note/100);
   const g=innerHeight*st.guide/100;
   $('topSpace').style.height=g+'px';
-  $('guide').style.top=g+'px';
+  $('guide').style.top=g+'px';$('view').style.setProperty('--g',Math.max(0,st.guide-6)+'%');
   $('fadeTop').style.height=Math.max(0,g-st.size*0.4)+'px';
   contentH=c.offsetHeight;totalWords=Math.max(1,words(st.text));
   // comment lines hold no spoken words: they get no reading time and glide past the reading line fast
