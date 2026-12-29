@@ -72,6 +72,13 @@ button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
 #stage.cam{background:transparent}
 #stage.cam #cam,#stage.cam #shade{display:block}
 #stage.cam #fadeTop{display:none}
+#again{display:none}
+#stage.cam #again{display:inline-block;background:var(--acc);color:#000;border:none;font-weight:800;font-size:20px;padding:14px 28px}
+#stage.cam #hud>.grp:last-child,#stage.cam #clock{display:none}
+#stage.cam #hud{justify-content:flex-start}
+#stage.cam #hud>.grp:first-child{width:100%;justify-content:space-between}
+#stage.cam #hud.hide{opacity:1;pointer-events:auto}
+#stage.cam #hud{background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.55) 40%)}
 #stage.cam #content{text-shadow:0 1px 4px rgba(0,0,0,.9)}
 #rec{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;font-size:13px;font-weight:600;color:#fff;background:rgba(0,0,0,.45);border-radius:8px;padding:4px 8px;display:none;font-variant-numeric:tabular-nums;z-index:2}
 #rec i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff3b30;margin-right:6px;animation:bl 1s steps(2) infinite}
@@ -121,7 +128,7 @@ Numbers are highlighted in yellow."></textarea>
   <div id="guide"></div>
   <div id="pausedTag">PAUSED</div>
   <div id="hud">
-    <div class="grp"><button id="exit">✕</button><span id="clock">0:00</span></div>
+    <div class="grp"><button id="exit">✕</button><button id="again">↺ Again</button><span id="clock">0:00</span></div>
     <div class="grp"><button id="back">⟲ 5s</button><button id="slower">−</button><span id="wpmShow"></span><button id="faster">+</button></div>
   </div>
 </div>
@@ -273,6 +280,10 @@ function countdown(){
   };step();
 }
 $('exit').onclick=e=>{e.stopPropagation();recStop();clearTimeout(cdTimer);counting=false;$('count').style.display='none';pause();$('stage').style.display='none';$('editor').style.display='flex';document.fullscreenElement&&document.exitFullscreen();if(!es){wakeLock?.release?.();wakeLock=null}syncEditor();status()};
+// camera mode: throw the current take away and start over from the top with a fresh recording
+$('again').onclick=e=>{e.stopPropagation();clearTimeout(cdTimer);pause();$('pausedTag').style.display='none';
+  const go=()=>{y=0;elapsed=0;apply();$('clock').textContent='0:00 / '+fmt(totalWords/st.wpm*60);recStart();countdown()};
+  if(rec&&rec.state!=='inactive'){dropTake=true;const r0=rec;clearInterval(recTimer);r0.addEventListener('stop',()=>setTimeout(go,50),{once:true});r0.stop()}else go()};
 $('slower').onclick=e=>{e.stopPropagation();setWpm(-10)};
 $('faster').onclick=e=>{e.stopPropagation();setWpm(10)};
 $('back').onclick=e=>{e.stopPropagation();y-=pxPerWord*st.wpm/60*5;elapsed=Math.max(0,elapsed-5);apply()};
@@ -320,7 +331,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function rcmd(c){
   const live=$('stage').style.display==='block';
   if(c==='start'||c==='toggle'){if(!live)$('start').onclick();else if(!counting)(playing?pause:play)()}
-  else if(c==='restart'){if(live)$('exit').click();setTimeout(()=>$('start').onclick(),50)}
+  else if(c==='restart'){if(live&&st.cam){$('again').click();return}if(live)$('exit').click();setTimeout(()=>$('start').onclick(),50)}
   else if(c==='faster'&&live)setWpm(10);else if(c==='slower'&&live)setWpm(-10);
   else if(c==='back'&&live)$('back').click();else if(c==='exit'&&live)$('exit').click();
   else if(c==='ping')status();
@@ -341,7 +352,7 @@ function applySet(o){
   status();
 }
 // camera + recording. The stream stays open between takes so a remote Start works without a tap
-var stream=null,rec=null,chunks=[],recT0=0,recTimer=0,takes=[];
+var dropTake=false,stream=null,rec=null,chunks=[],recT0=0,recTimer=0,takes=[];
 const camInfo=()=>{const s=stream?.getVideoTracks()[0]?.getSettings()||{};return s.width?`${s.width}×${s.height}${s.frameRate?' · '+Math.round(s.frameRate)+'fps':''}`:''};
 async function camOn(){
   $('camErr').style.display='none';
@@ -364,8 +375,8 @@ function recStart(){
   const info=camInfo();
   rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
   rec.onstop=()=>{const dur=(performance.now()-recT0)/1000,type=rec?.mimeType||chunks[0]?.type||'video/mp4';
-    if(dur>=1.5&&chunks.length)takes.push({blob:new Blob(chunks,{type}),dur,info,at:new Date()});chunks=[];rec=null;showTakes();status()};
-  rec.start(1000);recT0=performance.now();$('rec').style.display='block';
+    if(!dropTake&&dur>=1.5&&chunks.length)takes.push({blob:new Blob(chunks,{type}),dur,info,at:new Date()});chunks=[];rec=null;showTakes();status()};
+  dropTake=false;rec.start(1000);recT0=performance.now();$('rec').style.display='block';
   const t=()=>{$('recT').textContent='REC '+fmt((performance.now()-recT0)/1000)+(info?' · '+info:'')};t();recTimer=setInterval(t,500);status();
 }
 function recStop(){clearInterval(recTimer);$('rec').style.display='none';if(rec&&rec.state!=='inactive')rec.stop()}
