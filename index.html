@@ -89,7 +89,8 @@ body.sopen #set{display:grid}
 #rec{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;font-size:13px;font-weight:600;color:#fff;background:rgba(0,0,0,.45);border-radius:8px;padding:4px 8px;display:none;font-variant-numeric:tabular-nums;z-index:2}
 #rec i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff3b30;margin-right:6px;animation:bl 1s steps(2) infinite}
 @keyframes bl{50%{opacity:.2}}
-body.cam #count{background:rgba(0,0,0,.35)}
+body.cam #count{background:rgba(0,0,0,.35);text-shadow:0 2px 12px rgba(0,0,0,.6)}
+body.cam #count.flash{animation:none}
 #takes{display:none;margin-top:10px;background:#0d0d0d;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 #takes .tk{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px;color:var(--dim)}
 #takes .tk span{flex:1}
