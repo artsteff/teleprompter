@@ -66,6 +66,23 @@ button.primary{background:var(--acc);color:#000;border:none;font-weight:700}
 #wpmShow{font-variant-numeric:tabular-nums;font-size:14px;color:var(--dim);min-width:58px;text-align:center}
 #prog{position:absolute;left:0;top:0;height:3px;background:var(--acc);width:0}
 
+/* camera mode: front camera under semi-transparent text, recorded to a file */
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:none}
+#shade{position:absolute;inset:0;display:none;background:#000;pointer-events:none}
+#stage.cam{background:transparent}
+#stage.cam #cam,#stage.cam #shade{display:block}
+#stage.cam #fadeTop{display:none}
+#stage.cam #content{text-shadow:0 1px 4px rgba(0,0,0,.9)}
+#rec{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;font-size:13px;font-weight:600;color:#fff;background:rgba(0,0,0,.45);border-radius:8px;padding:4px 8px;display:none;font-variant-numeric:tabular-nums;z-index:2}
+#rec i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff3b30;margin-right:6px;animation:bl 1s steps(2) infinite}
+@keyframes bl{50%{opacity:.2}}
+body.cam #count{background:rgba(0,0,0,.35)}
+#takes{display:none;margin-top:10px;background:#0d0d0d;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+#takes .tk{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px;color:var(--dim)}
+#takes .tk span{flex:1}
+#takes .tk button{padding:8px 12px;font-size:14px}
+#takes .tk .sv{background:var(--acc);color:#000;border:none;font-weight:700}
+#camErr{display:none;color:#ff6b5e;font-size:13px;margin-top:8px}
 /* countdown */
 #count{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-size:42vmin;font-weight:800;color:var(--fg);background:#000;z-index:5}
 #count.flash{animation:fl .5s ease-out}
@@ -87,13 +104,18 @@ One Enter = new line, empty line = pause gap
 Empty line - new paragraph.
 Numbers are highlighted in yellow."></textarea>
   <div id="meta"></div>
+  <div id="takes"></div>
   <div id="set"></div>
+  <div id="camErr"></div>
   <button id="start" class="primary">Start</button>
   <div class="hint">While recording: tap the text to pause/resume, swipe while paused to scroll, −/+ change speed. The script is stored only on this device.</div>
 </div>
 
 <div id="stage">
+  <video id="cam" playsinline muted autoplay></video>
+  <div id="shade"></div>
   <div id="prog"></div>
+  <div id="rec"><i></i><span id="recT">REC</span></div>
   <div id="scroller"><div class="spacer" id="topSpace"></div><div id="content"></div><div class="spacer"></div></div>
   <div id="fadeTop"></div>
   <div id="guide"></div>
@@ -110,7 +132,7 @@ Numbers are highlighted in yellow."></textarea>
 <script>
 const $=id=>document.getElementById(id);
 const LS='prompter.v1';
-const st=Object.assign({text:'',wpm:140,size:44,guide:30,mirror:false,delay:10,note:65},JSON.parse(localStorage.getItem(LS)||'{}'));
+const st=Object.assign({text:'',wpm:140,size:44,guide:30,mirror:false,delay:10,note:65,cam:false,shade:40},JSON.parse(localStorage.getItem(LS)||'{}'));
 const save=()=>localStorage.setItem(LS,JSON.stringify(st));
 
 // editor bindings
@@ -122,6 +144,7 @@ const SET=[
   {k:'guide',lb:'Reading line',sub:'% from the top',min:10,max:60,step:2,suf:'%'},
   {k:'delay',lb:'Start delay',sub:'seconds before start',min:0,max:30,step:1,suf:'s'},
   {k:'note',lb:'Notes size',sub:'% of text size',min:30,max:100,step:5,suf:'%'},
+  {k:'shade',lb:'Backdrop',sub:'darkness over camera',min:0,max:90,step:5,suf:'%'},
 ];
 for(const o of SET){
   const d=document.createElement('div');d.className='st';
@@ -135,6 +158,10 @@ if(SHOW_MIRROR){const d=document.createElement('div');d.className='st';
  d.innerHTML='<span class="lb">Mirror<small>for a beam-splitter rig</small></span><button class="tg" id="mirror"></button>';
  $('set').appendChild(d);
  $('mirror').onclick=()=>{st.mirror=!st.mirror;save();syncEditor()};}
+{const d=document.createElement('div');d.className='st';
+ d.innerHTML='<span class="lb">Camera<small>front camera + record</small></span><button class="tg" id="camTg"></button>';
+ $('set').appendChild(d);
+ $('camTg').onclick=()=>{st.cam=!st.cam;save();if(!st.cam)camOff();syncEditor();status()};}
 function bump(o,dir){const n=Math.max(o.min,Math.min(o.max,st[o.k]+dir*o.step));if(n!==st[o.k]){st[o.k]=n;save();syncEditor();status()}}
 function hold(b,fn){let t1=0,t2=0;
   const stop=()=>{clearTimeout(t1);clearInterval(t2)};
@@ -145,6 +172,7 @@ function words(t){return (t.replace(/\[[^\]]*\]|^#.*$/gm,'').match(/\S+/g)||[]).
 function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function syncEditor(){
   for(const o of SET)$('v_'+o.k).textContent=st[o.k]+(o.suf||'');
+  $('camTg').textContent=st.cam?'On':'Off';$('camTg').classList.toggle('on',st.cam);
   if(SHOW_MIRROR){$('mirror').textContent=st.mirror?'On':'Off';$('mirror').classList.toggle('on',st.mirror)}
   sendText();
   const w=words(st.text);$('meta').textContent=w?`${w} words · ≈ ${fmt(w/st.wpm*60)} at ${st.wpm} wpm`:'';
@@ -223,6 +251,11 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 $('start').onclick=async()=>{
   if(!st.text.trim()){$('text').focus();return}
+  // ask for the camera first, while we are still inside the tap
+  if(st.cam&&!(await camOn()))return;
+  $('stage').classList.toggle('cam',st.cam);document.body.classList.toggle('cam',st.cam);
+  $('shade').style.opacity=st.shade/100;
+  if(st.cam)recStart();
   $('content').innerHTML=render(st.text);
   $('editor').style.display='none';$('stage').style.display='block';
   $('stage').classList.toggle('mirror',st.mirror);
@@ -239,7 +272,7 @@ function countdown(){
     navigator.vibrate?.(40);n--;cdTimer=setTimeout(step,1000);
   };step();
 }
-$('exit').onclick=e=>{e.stopPropagation();clearTimeout(cdTimer);counting=false;$('count').style.display='none';pause();$('stage').style.display='none';$('editor').style.display='flex';document.fullscreenElement&&document.exitFullscreen();if(!es){wakeLock?.release?.();wakeLock=null}syncEditor();status()};
+$('exit').onclick=e=>{e.stopPropagation();recStop();clearTimeout(cdTimer);counting=false;$('count').style.display='none';pause();$('stage').style.display='none';$('editor').style.display='flex';document.fullscreenElement&&document.exitFullscreen();if(!es){wakeLock?.release?.();wakeLock=null}syncEditor();status()};
 $('slower').onclick=e=>{e.stopPropagation();setWpm(-10)};
 $('faster').onclick=e=>{e.stopPropagation();setWpm(10)};
 $('back').onclick=e=>{e.stopPropagation();y-=pxPerWord*st.wpm/60*5;elapsed=Math.max(0,elapsed-5);apply()};
@@ -264,7 +297,7 @@ function genCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';for(const
 const pid=()=>'prmptr-'+rcode.toLowerCase();
 let stT=0;function status(){if(!es)return;clearTimeout(stT);stT=setTimeout(()=>{
   const live=$('stage').style.display==='block';
-  const o={mode:!live?'idle':counting?'count':playing?'play':'pause',wpm:st.wpm,set:{wpm:st.wpm,size:st.size,guide:st.guide,delay:st.delay,note:st.note}};
+  const o={mode:!live?'idle':counting?'count':playing?'play':'pause',wpm:st.wpm,rec:!!rec,set:{wpm:st.wpm,size:st.size,guide:st.guide,delay:st.delay,note:st.note,shade:st.shade}};
   for(const c of conns)if(c.open)c.send(o)},100)}
 function rinfo(s){const u=location.host+'/remote.html?c='+rcode;
   $('remoteInfo').innerHTML=`Remote <b>${rcode}</b> · ${s}<br>On your computer open <code>${u}</code>`}
@@ -304,9 +337,53 @@ function applyText(t,from){
 function applySet(o){
   for(const [k,v] of Object.entries(o)){const d=SET.find(x=>x.k===k);if(!d||typeof v!=='number')continue;st[k]=Math.max(d.min,Math.min(d.max,v))}
   save();syncEditor();
-  if($('stage').style.display==='block'){$('wpmShow').textContent=st.wpm+' wpm';const r=y/(contentH||1);layout();y=r*contentH;apply()}
+  if($('stage').style.display==='block'){$('wpmShow').textContent=st.wpm+' wpm';$('shade').style.opacity=st.shade/100;const r=y/(contentH||1);layout();y=r*contentH;apply()}
   status();
 }
+// camera + recording. The stream stays open between takes so a remote Start works without a tap
+var stream=null,rec=null,chunks=[],recT0=0,recTimer=0,takes=[];
+const camInfo=()=>{const s=stream?.getVideoTracks()[0]?.getSettings()||{};return s.width?`${s.width}×${s.height}${s.frameRate?' · '+Math.round(s.frameRate)+'fps':''}`:''};
+async function camOn(){
+  $('camErr').style.display='none';
+  if(stream&&stream.getVideoTracks()[0]?.readyState==='live')return true;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:'user',width:{ideal:3840},height:{ideal:2160},frameRate:{ideal:30}},
+      audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    $('cam').srcObject=stream;$('cam').play?.().catch(()=>{});return true;
+  }catch(e){$('camErr').textContent='Camera not available: '+(e.name||e.message)+'. Allow camera and microphone for this site in Safari.';$('camErr').style.display='block';return false}
+}
+function camOff(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('cam').srcObject=null}
+function pickMime(){for(const m of['video/mp4;codecs=avc1.640034,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'])if(window.MediaRecorder?.isTypeSupported?.(m))return m;return''}
+function recStart(){
+  if(!stream||!window.MediaRecorder)return;
+  const s=stream.getVideoTracks()[0].getSettings(),px=(s.width||1920)*(s.height||1080)*(s.frameRate||30);
+  const mime=pickMime(),opt={videoBitsPerSecond:Math.min(80e6,Math.max(16e6,Math.round(px*.4))),audioBitsPerSecond:256000};
+  if(mime)opt.mimeType=mime;
+  chunks=[];try{rec=new MediaRecorder(stream,opt)}catch(e){rec=new MediaRecorder(stream)}
+  const info=camInfo();
+  rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  rec.onstop=()=>{const dur=(performance.now()-recT0)/1000,type=rec?.mimeType||chunks[0]?.type||'video/mp4';
+    if(dur>=1.5&&chunks.length)takes.push({blob:new Blob(chunks,{type}),dur,info,at:new Date()});chunks=[];rec=null;showTakes();status()};
+  rec.start(1000);recT0=performance.now();$('rec').style.display='block';
+  const t=()=>{$('recT').textContent='REC '+fmt((performance.now()-recT0)/1000)+(info?' · '+info:'')};t();recTimer=setInterval(t,500);status();
+}
+function recStop(){clearInterval(recTimer);$('rec').style.display='none';if(rec&&rec.state!=='inactive')rec.stop()}
+function showTakes(){
+  const el=$('takes');el.style.display=takes.length?'block':'none';
+  el.innerHTML=takes.map((k,i)=>`<div class="tk"><span>Take ${i+1} · ${fmt(k.dur)} · ${k.info} · ${(k.blob.size/1048576).toFixed(1)} MB</span><button class="sv" data-i="${i}">Save</button><button class="dl" data-i="${i}">✕</button></div>`).join('');
+  el.querySelectorAll('.sv').forEach(b=>b.onclick=()=>saveTake(+b.dataset.i));
+  el.querySelectorAll('.dl').forEach(b=>b.onclick=()=>{takes.splice(+b.dataset.i,1);showTakes()});
+}
+async function saveTake(i){
+  const k=takes[i],ext=k.blob.type.includes('webm')?'webm':'mp4',d=k.at,p=n=>String(n).padStart(2,'0');
+  const f=new File([k.blob],`take-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${ext}`,{type:k.blob.type});
+  // iPhone: share sheet -> "Save Video" puts it in Photos; elsewhere a plain download
+  if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&stream&&$('stage').style.display!=='block')camOff()});
+
 addEventListener('resize',()=>{if($('stage').style.display==='block'){const r=y/(contentH||1);layout();y=r*contentH;apply()}});
 </script>
 </body>

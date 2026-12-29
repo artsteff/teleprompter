@@ -62,7 +62,7 @@ One Enter = new line, empty line = pause gap"></textarea>
 <script src="peerjs.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let peer=null,conn=null,code='',mode='',wpm=0,retry=0,es=null;
+let peer=null,conn=null,code='',mode='',wpm=0,recOn=false,retry=0,es=null;
 const q=new URLSearchParams(location.search).get('c');
 $('code').value=(q||localStorage.getItem('prompter.remote.rc')||'').toUpperCase();
 function send(c){if(conn&&conn.open)conn.send({c})}
@@ -73,6 +73,7 @@ const SET=[
   {k:'guide',lb:'Reading line',sub:'% from the top',min:10,max:60,step:2,suf:'%'},
   {k:'delay',lb:'Start delay',sub:'seconds before start',min:0,max:30,step:1,suf:'s'},
   {k:'note',lb:'Notes size',sub:'% of text size',min:30,max:100,step:5,suf:'%'},
+  {k:'shade',lb:'Backdrop',sub:'darkness over camera',min:0,max:90,step:5,suf:'%'},
 ];
 let cur={};
 for(const o of SET){const d=document.createElement('div');d.className='st';
@@ -93,14 +94,14 @@ function render(){
   const ed=on&&mode==='idle';$('text').disabled=!ed;$('clr').disabled=!ed;
   if(on&&mode&&mode!=='idle')txs('editing is available when stopped');else if(ed&&dirty)flush();else if(ed&&!$('txs').textContent.includes('✓'))txs('');
   showSet();
-  if(on)$('state').innerHTML=known?`Phone: <b>${LABEL[mode]}</b> · ${wpm} wpm`:'Connected…';
+  if(on)$('state').innerHTML=known?`Phone: <b>${LABEL[mode]}</b> · ${wpm} wpm${recOn?' · <b style="color:#ff3b30">● REC</b>':''}`:'Connected…';
 }
 function dial(){
   clearTimeout(retry);if(!peer||peer.destroyed)return;
   if(peer.disconnected){peer.reconnect();retry=setTimeout(dial,2000);return}
   conn=peer.connect('prmptr-'+code.toLowerCase(),{reliable:true});
   conn.on('open',()=>{render();send('ping')});
-  conn.on('data',d=>{if(!d)return;if(d.mode){mode=d.mode;wpm=d.wpm;if(d.set)cur=d.set;render()}
+  conn.on('data',d=>{if(!d)return;if(d.mode){mode=d.mode;wpm=d.wpm;recOn=!!d.rec;if(d.set)cur=d.set;render()}
     if(typeof d.text==='string'&&d.text!==$('text').value&&(document.activeElement!==$('text')||!dirty)){$('text').value=d.text;txs('synced from phone')}
     if(d.saved===true){if(!dirty)txs('saved on phone ✓')}
     if(d.saved===false)txs('phone is recording - edits will be sent after stop')});
